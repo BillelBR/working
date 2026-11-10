@@ -1,0 +1,18 @@
+# written by the installer: database password and the secret that signs the QR codes
+/config/config.php
+
+# runtime data, never committed (the folders are kept by .gitkeep)
+/storage/backups/
+/storage/logs/*
+/storage/selfies/*
+/storage/imports/*
+!/storage/logs/.gitkeep
+!/storage/selfies/.gitkeep
+!/storage/imports/.gitkeep
+
+*.log
+*.sql.bak
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,77 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Core;
+
+/** Key/value settings stored in the database, with defaults. */
+final class Settings
+{
+    public const DEFAULTS = [
+        'company_name' => 'My Company',
+        'default_lang' => 'ar',
+        'timezone' => 'Africa/Algiers',
+        'currency' => 'DZD',
+        'pay_day' => '28',              // day of the month the salary is due; 0 = last day of the month
+        'payroll_start' => '',          // first month (YYYY-MM) that gets payment rows
+        'statement_seq' => '0',
+        'dedupe_minutes' => '5',        // two punches closer than this count as one
+        'window_before' => '180',       // minutes before the shift start that still belong to that day
+        'window_after' => '360',        // minutes after the shift end that still belong to that day
+        'clock_enabled' => '1',
+        'clock_require_qr' => '0',
+        'clock_require_selfie' => '0',
+        'clock_geo_enabled' => '0',
+        'clock_lat' => '',
+        'clock_lng' => '',
+        'clock_radius' => '150',
+        'clock_allowed_nets' => '',     // one network per line: 192.168.1.0/24 or a single address
+        'public_url' => '',             // address employees open on their phones, e.g. http://192.168.1.10:8080
+        'auto_approve_devices' => '1',
+        'last_recalc' => '0',
+        'schema_version' => '1',
+    ];
+
+    private static ?array $cache = null;
+
+    public static function all(): array
+    {
+        if (self::$cache === null) {
+            self::$cache = [];
+            foreach (Db::all('SELECT k, v FROM settings') as $r) {
+                self::$cache[$r['k']] = $r['v'];
+            }
+        }
+        return self::$cache;
+    }
+
+    public static function get(string $key, ?string $default = null): ?string
+    {
+        $all = self::all();
+        if (array_key_exists($key, $all) && $all[$key] !== null) {
+            return $all[$key];
+        }
+        return self::DEFAULTS[$key] ?? $default;
+    }
+
+    public static function int(string $key, int $default = 0): int
+    {
+        $v = self::get($key);
+        return ($v === null || $v === '') ? $default : (int) $v;
+    }
+
+    public static function bool(string $key): bool
+    {
+        return self::get($key) === '1';
+    }
+
+    public static function set(string $key, ?string $value): void
+    {
+        Db::exec('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [$key, $value]);
+        self::$cache = null;
+    }
+
+    public static function forget(): void
+    {
+        self::$cache = null;
+    }
+}

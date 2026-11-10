@@ -1,0 +1,59 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Core;
+
+/**
+ * Exact-path router. Every route needs a signed-in user unless it says 'auth' => false.
+ * Options: auth (bool), roles (list of roles allowed), csrf (bool, on by default for POST).
+ */
+final class Router
+{
+    private array $routes = [];
+
+    public function get(string $path, array $handler, array $opts = []): void
+    {
+        $this->routes['GET'][$path] = [$handler, $opts + ['auth' => true, 'roles' => null, 'csrf' => false]];
+    }
+
+    public function post(string $path, array $handler, array $opts = []): void
+    {
+        $this->routes['POST'][$path] = [$handler, $opts + ['auth' => true, 'roles' => null, 'csrf' => true]];
+    }
+
+    public function dispatch(string $method, string $path): void
+    {
+        $method = $method === 'HEAD' ? 'GET' : $method;
+        $path = '/' . trim($path, '/');
+        $route = $this->routes[$method][$path] ?? null;
+        if ($route === null) {
+            $this->fail(404);
+        }
+        [$handler, $o] = $route;
+        if ($o['csrf'] && !Csrf::valid()) {
+            $this->fail(419);
+        }
+        if ($o['auth']) {
+            if (!Auth::check()) {
+                $next = $method === 'GET' ? '?next=' . rawurlencode($path . (empty($_SERVER['QUERY_STRING']) ? '' : '?' . $_SERVER['QUERY_STRING'])) : '';
+                redirect('login' . $next);
+            }
+            if ($o['roles'] !== null && !Auth::is(...$o['roles'])) {
+                $this->fail(403);
+            }
+        }
+        [$class, $fn] = $handler;
+        $class::$fn();
+    }
+
+    private function fail(int $code): never
+    {
+        http_response_code($code);
+        $key = [403 => 'error.403', 404 => 'error.404', 419 => 'error.419'][$code] ?? 'error.404';
+        if (str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')) {
+            json_out(['ok' => false, 'error' => t($key)], $code);
+        }
+        View::render('error', ['code' => $code, 'message' => t($key), 'title' => (string) $code], Auth::check() ? 'layout' : 'layout_plain');
+        exit;
+    }
+}

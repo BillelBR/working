@@ -1,0 +1,60 @@
+<?php /** @var array $s @var array $zones */
+use App\Core\I18n;
+
+$b = static fn (string $k): string => chk(($s[$k] ?? '0') === '1');
+?>
+<div class="page-head"><div class="grow"><h1><?= e(t('nav.settings')) ?></h1><p><?= e(t('settings.intro')) ?></p></div></div>
+<form method="post" action="<?= e(url('settings/save')) ?>" class="stack">
+  <?= csrf_field() ?>
+
+  <section class="card card-pad stack">
+    <h2><?= icon('settings') ?> <?= e(t('settings.s_general')) ?></h2>
+    <div class="form-grid">
+      <div class="field wide"><label for="company"><?= e(t('install.company')) ?></label><input class="input" id="company" name="company_name" value="<?= e($s['company_name']) ?>" required maxlength="120"></div>
+      <div class="field"><label for="dl"><?= e(t('install.lang')) ?></label><select class="input" id="dl" name="default_lang"><?php foreach (I18n::LANGS as $c => $n) : ?><option value="<?= e($c) ?>"<?= sel($s['default_lang'], $c) ?>><?= e($n) ?></option><?php endforeach; ?></select></div>
+      <div class="field"><label for="tz"><?= e(t('install.timezone')) ?></label><input class="input" id="tz" name="timezone" value="<?= e($s['timezone']) ?>" list="zones" dir="ltr"><datalist id="zones"><?php foreach ($zones as $z) : ?><option value="<?= e($z) ?>"><?php endforeach; ?></datalist></div>
+      <div class="field"><label for="cur"><?= e(t('settings.currency')) ?></label><input class="input" id="cur" name="currency" value="<?= e($s['currency']) ?>" maxlength="8" dir="ltr"></div>
+    </div>
+  </section>
+
+  <section class="card card-pad stack">
+    <h2><?= icon('wallet') ?> <?= e(t('settings.s_payroll')) ?></h2>
+    <div class="form-grid">
+      <div class="field"><label for="pd"><?= e(t('settings.pay_day')) ?></label><input class="input num" id="pd" name="pay_day" type="number" min="0" max="31" value="<?= (int) $s['pay_day'] ?>"><span class="hint"><?= e(t('settings.pay_day_hint')) ?></span></div>
+      <div class="field"><label for="ps"><?= e(t('settings.payroll_start')) ?></label><input class="input num" id="ps" name="payroll_start" type="month" value="<?= e($s['payroll_start']) ?>"><span class="hint"><?= e(t('settings.payroll_start_hint')) ?></span></div>
+    </div>
+  </section>
+
+  <section class="card card-pad stack">
+    <h2><?= icon('calendar-check') ?> <?= e(t('settings.s_attendance')) ?></h2>
+    <div class="form-grid">
+      <div class="field"><label for="dd"><?= e(t('settings.dedupe')) ?> (min)</label><input class="input num" id="dd" name="dedupe_minutes" type="number" min="0" max="60" value="<?= (int) $s['dedupe_minutes'] ?>"><span class="hint"><?= e(t('settings.dedupe_hint')) ?></span></div>
+      <div class="field"><label for="wb"><?= e(t('settings.window_before')) ?> (min)</label><input class="input num" id="wb" name="window_before" type="number" min="0" max="720" value="<?= (int) $s['window_before'] ?>"><span class="hint"><?= e(t('settings.window_hint')) ?></span></div>
+      <div class="field"><label for="wa"><?= e(t('settings.window_after')) ?> (min)</label><input class="input num" id="wa" name="window_after" type="number" min="0" max="1080" value="<?= (int) $s['window_after'] ?>"></div>
+    </div>
+  </section>
+
+  <section class="card card-pad stack">
+    <h2><?= icon('clock') ?> <?= e(t('settings.s_clock')) ?></h2>
+    <p class="muted" style="margin:0"><?= e(t('settings.clock_intro')) ?></p>
+    <div class="form-grid">
+      <div class="field wide"><label class="check"><input type="checkbox" name="clock_enabled" value="1"<?= $b('clock_enabled') ?>> <?= e(t('settings.clock_enabled')) ?></label></div>
+      <div class="field wide"><label class="check"><input type="checkbox" name="clock_require_qr" value="1"<?= $b('clock_require_qr') ?>> <?= e(t('settings.clock_qr')) ?></label><span class="hint"><?= e(t('settings.clock_qr_hint')) ?></span></div>
+      <div class="field wide"><label for="nets"><?= e(t('settings.clock_nets')) ?></label><textarea class="input" id="nets" name="clock_allowed_nets" dir="ltr" placeholder="192.168.1.0/24"><?= e($s['clock_allowed_nets']) ?></textarea><span class="hint"><?= e(t('settings.clock_nets_hint')) ?></span></div>
+      <div class="field wide"><label for="pu"><?= e(t('settings.public_url')) ?></label><input class="input" id="pu" name="public_url" value="<?= e($s['public_url']) ?>" dir="ltr" placeholder="http://192.168.1.10:8080"><span class="hint"><?= e(t('settings.public_url_hint')) ?></span></div>
+      <div class="field wide"><label class="check"><input type="checkbox" name="clock_geo_enabled" value="1"<?= $b('clock_geo_enabled') ?>> <?= e(t('settings.clock_geo')) ?></label><span class="hint"><?= e(t('settings.https_hint')) ?></span></div>
+      <div class="field"><label for="lat"><?= e(t('settings.lat')) ?></label><input class="input num" id="lat" name="clock_lat" value="<?= e($s['clock_lat']) ?>" dir="ltr" inputmode="decimal"></div>
+      <div class="field"><label for="lng"><?= e(t('settings.lng')) ?></label><input class="input num" id="lng" name="clock_lng" value="<?= e($s['clock_lng']) ?>" dir="ltr" inputmode="decimal"></div>
+      <div class="field"><label for="rad"><?= e(t('settings.radius')) ?> (m)</label><input class="input num" id="rad" name="clock_radius" type="number" min="20" max="5000" value="<?= (int) $s['clock_radius'] ?>"></div>
+      <div class="field wide"><label class="check"><input type="checkbox" name="clock_require_selfie" value="1"<?= $b('clock_require_selfie') ?>> <?= e(t('settings.clock_selfie')) ?></label><span class="hint"><?= e(t('settings.https_hint')) ?></span></div>
+    </div>
+  </section>
+
+  <section class="card card-pad stack">
+    <h2><?= icon('device') ?> <?= e(t('settings.s_devices')) ?></h2>
+    <label class="check"><input type="checkbox" name="auto_approve_devices" value="1"<?= $b('auto_approve_devices') ?>> <?= e(t('settings.auto_approve')) ?></label>
+    <span class="hint muted"><?= e(t('settings.auto_approve_hint')) ?></span>
+  </section>
+
+  <div class="row end"><button class="btn primary" type="submit"><?= icon('check') ?> <?= e(t('common.save')) ?></button></div>
+</form>

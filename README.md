@@ -1,0 +1,530 @@
+# Attendance platform
+
+Employee attendance, shifts, leaves and salary-payment tracking for companies of **10 to 50 people**.
+Each company installs **its own copy on a computer of its own** (XAMPP on Windows). One database per company, nothing leaves the building.
+
+* Languages: **Arabic (right to left), French, English**, switchable on every page.
+* Light and dark theme, works on phones.
+* Works **offline**: no CDN, no external font, no outside service.
+* Stack: **PHP 8.2, MySQL / MariaDB, plain HTML, CSS and JavaScript**. No framework, no Composer, no build step.
+
+> Status in one paragraph: everything that does not need a physical terminal is built and tested (see [Tests](#18-tests)). The terminal side (push protocol of ZKTeco-type devices) is built from the protocol and tested against a simulated terminal, **not yet against a physical one**. Reading a terminal over the network (ZK "pull") and other brands are not built yet. Details in [Device support](#7-connecting-attendance-devices).
+
+---
+
+## Table of contents
+
+1. [What it does](#1-what-it-does)
+2. [Requirements](#2-requirements)
+3. [Installation](#3-installation)
+4. [Day-to-day use](#4-day-to-day-use)
+5. [How it works: the big picture](#5-how-it-works-the-big-picture)
+6. [How the daily result is calculated](#6-how-the-daily-result-is-calculated)
+7. [Connecting attendance devices](#7-connecting-attendance-devices)
+8. [The web clock page](#8-the-web-clock-page)
+9. [Shifts, schedules, holidays, leaves](#9-shifts-schedules-holidays-leaves)
+10. [Salary payment tracking](#10-salary-payment-tracking)
+11. [Reports](#11-reports)
+12. [Roles and permissions](#12-roles-and-permissions)
+13. [Settings reference](#13-settings-reference)
+14. [Data model](#14-data-model)
+15. [Code tour](#15-code-tour)
+16. [Security](#16-security)
+17. [Background jobs and backups](#17-background-jobs-and-backups)
+18. [Tests](#18-tests)
+19. [Troubleshooting](#19-troubleshooting)
+20. [Limits and roadmap](#20-limits-and-roadmap)
+21. [Third-party code](#21-third-party-code)
+
+---
+
+## 1. What it does
+
+| Area | Feature |
+|---|---|
+| **Punches** | From a fingerprint / face / palm / card terminal, from a web page (employee number + PIN), from a file exported by any device, or typed by hand (with a mandatory reason). Raw punches are kept exactly as received. |
+| **Daily result** | Arrival, departure, hours worked, late, early leave, overtime, absence, missing punch; fixed breaks; night shifts; holidays; leaves; days worked on a day off. |
+| **People** | Employees with department, job title, shift, salary, hire / end date, PIN for the web clock. Deactivate instead of delete: history is kept. |
+| **Time rules** | Shifts (hours, working days, break, grace for late / early, overtime threshold), one-day exceptions and rotations, public holidays, leaves. |
+| **Salary payments** | Not a payroll engine. A line per employee and month appears when the pay day arrives; mark it paid, print the statement. |
+| **Reports** | Monthly sheet (employee x day), totals, CSV export for Excel, print. |
+| **Dashboard** | Who arrived, who is inside, late, absent, on leave; latest punches; 7-day chart; alerts (overdue salaries, silent devices, unknown device numbers, missing punches). Refreshes by itself. |
+| **Safety** | Roles (administrator, HR), activity log of every change, sign-in lock, CSRF protection, nightly backup script. |
+
+---
+
+## 2. Requirements
+
+* Windows computer that stays on during working hours (a normal office PC is enough).
+* **XAMPP** with PHP 8.2 or newer and MariaDB / MySQL. Extensions needed: `pdo_mysql`, `mbstring`, `openssl` (all enabled in a default XAMPP). The installer checks them.
+* A browser. Employees' phones only need a browser.
+* For terminals: same local network as the computer.
+
+---
+
+## 3. Installation
+
+### 3.1 Try it in two minutes (built-in server)
+
+1. Open the XAMPP control panel and start **MySQL** (Apache is not needed).
+2. Double-click **`start.bat`** and keep its window open. It starts PHP's built-in server on port **8080** and the background worker.
+3. Open <http://localhost:8080>. The **setup wizard** asks for:
+   * company name, default language, time zone;
+   * administrator username and password (8 characters or more);
+   * database access (the XAMPP defaults `127.0.0.1`, `3306`, `root`, empty password work; the database `attendance` is created if missing);
+   * optionally "demonstration data": 12 fake employees and three weeks of punches, **PIN 1234** for everybody, to look around.
+4. Sign in with the administrator account.
+
+`start.bat` is fine for 10 to 50 people. For a permanent installation use Apache (3.2).
+
+### 3.2 Permanent installation with Apache (XAMPP)
+
+Add this to `C:\xampp\apache\conf\extra\httpd-vhosts.conf` (or the end of `httpd.conf`) and restart Apache:
+
+```apache
+Alias /attendance "C:/work/working/public"
+<Directory "C:/work/working/public">
+    AllowOverride All
+    Require all granted
+    DirectoryIndex index.php
+</Directory>
+```
+
+The platform is then at `http://localhost/attendance`. `public/.htaccess` sends every address that is not a file to `index.php`. The platform detects the folder it is served from by itself (`/attendance`, or nothing at the root), so links, cookies and the QR code are right in both cases. This layout was tested.
+
+Only the **`public`** folder is served. The database password (`config/config.php`), the code, the backups and the stored photos are outside it. Each private folder also has an `.htaccess` that denies access, in case someone points Apache at the project root.
+
+On the company computer also do:
+
+* give it a **fixed IP address** (router or Windows network settings) so that terminals and phones always find it;
+* allow the port in the **Windows firewall** (80 for Apache, 8080 for `start.bat`);
+* schedule the worker and the backup in the Windows Task Scheduler ([section 17](#17-background-jobs-and-backups)).
+
+### 3.3 Command-line installation
+
+Same as the wizard, handy for scripts:
+
+```
+php bin\install.php --company="My Company" --admin=admin --password=Secret12345 --db=attendance --lang=fr [--demo]
+```
+
+Options: `--db-host`, `--db-port`, `--db-user`, `--db-pass`, `--tz`, `--name`.
+
+### 3.4 What the installer does
+
+1. Refuses to run if `config/config.php` exists (so a second run cannot overwrite a live installation).
+2. Connects to the server, creates the database (utf8mb4) if missing; refuses if that database already contains users.
+3. Runs `database/schema.sql` (all `CREATE TABLE IF NOT EXISTS`).
+4. Stores the settings, creates the administrator, a first shift (Sunday to Thursday, 08:00-16:00, 60 min break) and the fixed-date Algerian holidays for last year, this year and next year.
+5. With demo data: departments, a day and a night shift, 12 employees, 21 days of generated punches (a few lates, absences, missing punches, a leave, an unknown device number), and the salary lines of the last two months.
+6. Writes `config/config.php` (database access and a random 256-bit secret used to sign the QR codes). **Last**, so an installation that failed halfway can simply be retried after dropping the database.
+
+---
+
+## 4. Day-to-day use
+
+| You want to... | Go to |
+|---|---|
+| See what is happening now | **Dashboard** |
+| See one day for everybody, fix a day | **Attendance** (pick a date, filter, pencil icon to correct a day) |
+| See raw punches, add a forgotten punch | **Punches** |
+| Add an employee | **Employees > New employee** (the number must equal the number typed on the terminal) |
+| Define work hours | **Shifts** |
+| Record a leave / a holiday | **Leaves** / **Holidays** |
+| Pay salaries | **Salary payments** (pick the month, *Mark paid*, print) |
+| Monthly sheet, Excel export | **Reports** |
+| Connect a terminal, import a file | **Devices** |
+| Show the QR code at the entrance | **Entrance screen** |
+| Change rules, users, see who did what | **Settings**, **Users**, **Activity log** (administrator only) |
+
+**Typical first week:** install, set the shift, create the employees (or let the terminal send them, section 7.4), give each a PIN if they will use the web clock, put the entrance screen on a tablet, check the dashboard each morning.
+
+---
+
+## 5. How it works: the big picture
+
+```
+ terminal (ADMS push) --\
+ web clock page ---------\
+ exported file (CSV/DAT) --> PunchService --> punches  (raw, never edited)
+ punch typed by hand ----/        |
+                                  v
+                         AttendanceService  (loads shift, exceptions, holidays, leaves, punches of the window)
+                                  |
+                                  v
+                       AttendanceCalculator (pure rules, no database)
+                                  |
+                                  v
+                         attendance_days  (one row per employee and day)
+                                  |
+              dashboard / attendance page / reports / payroll hints
+```
+
+The key idea: **raw punches and calculated days are separate.** Punches are the facts and are never modified. The daily result is derived and can be recalculated at any time (after changing a shift, a holiday or a rule) without losing anything. Only a day that an administrator edited by hand is protected from recalculation.
+
+### Request lifecycle
+
+1. The web server sends every request to `public/index.php` (the built-in server serves real files such as CSS directly).
+2. It sets the security headers (strict Content-Security-Policy, no inline script), computes the path relative to the folder the site lives in, loads the routes.
+3. Starts the session, picks the language (cookie, then the signed-in user's choice, then the company default; for the wizard, the browser language), initialises translations.
+4. If the platform is not installed, every path except `/install` and `/lang` redirects to the wizard.
+5. The **router** matches method + exact path, then checks in this order: CSRF token (POST), signed in (redirect to `/login?next=...`), role (403).
+6. A controller reads input, calls services, and renders a view in `views/` inside `layout.php` (or `layout_plain.php` for sign-in, setup, clock page, statements).
+7. Any uncaught error is logged to `storage/logs/php-error.log` and a friendly 500 page is shown (terminals get a plain `ERROR`).
+
+### Time
+
+All times are stored as local wall-clock `DATETIME` in the company time zone (setting, default `Africa/Algiers`, which has no daylight saving). The time zone is applied at start-up to PHP; PHP always supplies the timestamps (no `NOW()` in SQL), so database and web server can never disagree.
+
+---
+
+## 6. How the daily result is calculated
+
+The calculator (`app/Services/AttendanceCalculator.php`) is a **pure function**: you give it the date, the shift, the punch times of that day and a few facts (current time, holiday name, on leave, forced day off) and it returns the result. Every rule below is covered by `tests/calc_test.php`.
+
+### 6.1 Which punches belong to a day
+
+A punch belongs to the day whose **window** contains it. With a shift, the window starts *window_before* minutes (default 180) before the shift start and ends *window_after* minutes (default 360) after the shift end. Without a shift the window is the calendar day.
+
+A night shift 22:00-06:00 that starts on Monday has the window Monday 19:00 to Tuesday 12:00, so the 06:03 punch on Tuesday morning belongs to Monday's shift. The result is stored under the day the shift **starts**.
+
+### 6.2 Rules, in order
+
+1. **Double punches**: a punch closer than *dedupe_minutes* (default 5) to the previous kept punch counts once (a finger pressed twice).
+2. **Arrival = first punch, departure = last punch.** The in / out flag sent by a terminal is deliberately not trusted (people press the wrong key).
+3. **Worked time** = departure - arrival - the shift's fixed break (never negative). Lunch punches in the middle do not change the result; they are only used to flag an odd number of punches.
+4. **Late**: if arrival is later than start + *grace for arrival*, late = minutes from the **start** (not from the end of the grace). Arriving exactly at start + grace is on time.
+5. **Early leave**: if departure is earlier than end - *grace for departure*, early = minutes between departure and end.
+6. **Overtime**: if the shift counts overtime and departure is at least *overtime threshold* minutes after the end, overtime = minutes from the **end**.
+7. **One punch only**: status *in progress* while the day can still get its second punch, *missing punch* once the day's window is over. Lateness is still counted from that single punch.
+8. **No punch on a working day**: *pending* until the window of the day is over, then *absent*.
+9. **Holiday / leave / day off** with no punch: *holiday* (wins over leave), *leave*, *day off*.
+10. **Punch on a holiday or day off**: the person worked: status *present*, the whole worked time counts as overtime, flagged "worked on a day off / holiday". A single punch there becomes *missing punch* after the day.
+11. **Punch during an approved leave**: counted as present and flagged.
+12. **No shift assigned**: the platform records punches and shows first / last / worked time, but cannot say late, early or absent (the dashboard warns about employees without a shift).
+
+### 6.3 Worked examples (shift 08:00-16:00, break 60, grace 10, overtime from 30 min)
+
+| Punches | Result |
+|---|---|
+| 07:55, 16:05 | present, worked 7h10, no late, no overtime |
+| 08:10, 16:00 | present, **not late** (exactly at the grace) |
+| 08:11, 16:00 | late **11** min |
+| 08:00, 15:30 | early leave 30 min |
+| 08:00, 16:29 | overtime 0 (under the 30-minute threshold) |
+| 08:00, 16:30 | overtime 30 |
+| 08:00, 08:02, 16:00, 16:01 | present (the extra punches are duplicates) |
+| 08:00 only, day still open | in progress |
+| 08:00 only, day over | missing punch |
+| nothing, day over | absent |
+| nothing on Friday | day off |
+
+### 6.4 When it runs
+
+* when a punch arrives (that employee, the day before and that day, for night shifts);
+* when an employee, shift, schedule exception, leave or holiday changes (the affected days);
+* every minute at most, for today and yesterday, when a page is opened or by the worker (this is what turns *pending* into *absent* when the time passes);
+* on demand: **Attendance > Recalculate** for a period of up to 93 days. Only an administrator can tick "also replace days edited by hand".
+
+A day edited by hand (status, minutes and a mandatory reason, kept in the activity log) keeps `manual = 1` and is skipped by every automatic recalculation.
+
+---
+
+## 7. Connecting attendance devices
+
+### 7.1 Support status (honest)
+
+| Way in | Status |
+|---|---|
+| **Push (ADMS / iClock)**: ZKTeco terminals and many clones with a *Cloud Server / ADMS* menu | Implemented. Tested against a **simulated** terminal that follows the protocol (`tests/adms_test.sh`). **Not yet tried on a physical terminal**: models differ, send the model if one does not connect. |
+| **File import** (USB export, CSV, TXT, DAT) from any brand | Implemented and tested. |
+| **Web clock page** | Implemented and tested in a real browser. |
+| ZK over the network (the platform reads the terminal, UDP 4370) | **Not built**: it needs a real terminal to test against. |
+| Hikvision, Dahua, Suprema, Anviz... | **Not built.** Use file import meanwhile. |
+
+There is no single protocol shared by all terminals, so "any brand" is reached through adapters: the push protocol and the file import cover most of the market today, and each new brand is one more adapter class in `app/Devices/`.
+
+### 7.2 The push protocol, step by step
+
+You do not configure anything on the platform: the **terminal calls the platform**. On the terminal: *Menu > Communication > Cloud Server (ADMS)*, server = IP of the computer, port = 80 (Apache) or 8080 (`start.bat`).
+
+1. **Hello** `GET /iclock/cdata?SN=<serial>&options=all&pushver=...`
+   The platform looks the serial up; unknown serial = **automatic recognition**: a device row is created, approved at once if it comes from a private network address and *auto-approve* is on, otherwise it waits in *Devices* for one click. The reply is the settings text the terminal expects (`GET OPTION FROM: <serial>`, `ATTLOGStamp=...`, send interval, `TransFlag=TransData AttLog OpLog EnrollUser ChgUser`, real-time on).
+   First time `ATTLOGStamp=None` makes the terminal send its whole history; afterwards the platform answers with the last stamp it received, so only new records come.
+2. **Punches** `POST /iclock/cdata?SN=...&table=ATTLOG&Stamp=...`
+   Body: one line per punch, tab separated: `PIN  YYYY-MM-DD HH:MM:SS  status  verify  workcode ...`.
+   * `verify` becomes the method: 1 fingerprint, 15 face, 25 palm, 2 / 4 card, 0 / 3 PIN, other = other.
+   * `status` 0 / 4 = in, 1 / 5 = out, others unknown (stored, but the calculator uses first / last punch anyway).
+   * Each line goes through `PunchService`: matched to the employee whose **number equals the PIN** (numeric match ignores leading zeros: `007` = `7`), stored, duplicates ignored thanks to a unique key `(device, user number, time)`. Reply `OK: <count>`.
+   * Unknown numbers are stored with no employee and listed (dashboard alert, *Punches > No employee*); creating the employee later links them automatically and recalculates.
+3. **People** `POST ...&table=OPERLOG` (or `USERINFO`): lines `USER PIN=7<TAB>Name=Ali<TAB>Card=...` are stored in `device_users`. *Devices* then offers **"Create N employees"**: the device number becomes the employee number.
+4. **Heartbeat** `GET /iclock/getrequest?SN=...` updates "last seen". A device silent for 15 minutes shows as *silent* and raises a dashboard alert.
+
+**Nothing is lost when a device is not approved:** the platform answers `403` to its punches, so the terminal keeps them and resends after approval. Calls with no serial get `400`; strange characters in the serial are stripped; at most 40 devices and 10 waiting ones can be registered, so a stranger on the network cannot fill the table.
+
+### 7.3 File import
+
+*Devices > Import a file.* Accepts what any device or software exports, up to 8 MB:
+
+* delimiter detected: tab, `;`, `,`, `|` (space only as a last resort);
+* with or without a header line; header names recognised in English and French (`ID`, `PIN`, `User ID`, `Matricule`, `Date`, `Time`, `Date/Heure`, `Check Time`, `Status`...);
+* date and time in one column or two; formats `2026-11-09 07:55:12`, `09/11/2026 07:55`, `09-11-2026`, `09.11.2026`, `2026/11/09`, ISO with `T`; day-first for slashes; impossible dates (31/02) rejected;
+* without a header (USB export `attlog.dat`): first column = number, first column that looks like a date and time = moment;
+* UTF-8 with or without BOM, UTF-16 accepted.
+
+Already known punches are skipped, unknown numbers are stored without employee, bad lines are counted. The summary says how many of each.
+
+### 7.4 Matching people: the employee number
+
+The **employee number is the device user number**. Create employees with the same numbers as on the terminal (or import them from the terminal, 7.2 step 3) and everything links up. The order does not matter: punches received first are linked when the employee appears.
+
+---
+
+## 8. The web clock page
+
+Address `/clock`, public (no sign-in). For a company with no terminal, or as a second door.
+
+The employee types their **number and PIN** (set on the employee's page, 4 to 8 digits, stored hashed). The server decides in/out: it looks at the last punch of the previous 18 hours; if that was an "in" the new one is an "out", otherwise "in". A second punch within *dedupe_minutes* is refused with the time of the first.
+
+Checks, all optional except the PIN, in *Settings > Web clock*, evaluated in this order:
+
+1. **Clock enabled**.
+2. **Allowed networks** (`192.168.1.0/24`, one per line; the computer running the platform is always allowed).
+3. **Rotating QR code**: the *Entrance screen* page shows a QR code containing `.../clock?q=<token>`. The token is `HMAC-SHA256(secret, minute number)` shortened to 20 characters, accepted for 5 minutes (time to type the PIN), so a photo of the screen is useless later. Only someone who sees the screen can punch. **Best protection without internet; works over plain http.**
+4. **GPS circle**: the phone sends its position, the server computes the distance to the workplace (haversine) and refuses beyond the radius.
+5. **Selfie**: a JPEG taken at the moment (checked: real JPEG header, 1 KB to 400 KB), stored under `storage/selfies/YYYY-MM/` and shown to signed-in users only.
+6. **PIN**: five wrong attempts lock that employee number for 15 minutes; twenty from one address lock the address. An unknown number and a wrong PIN give the **same message** (no way to discover which numbers exist).
+
+> **GPS and camera need https.** Phones give location and camera only to pages opened with https (or on the same computer). A local `http://192.168...` address does not qualify, so those two checks always fail on phones. Leave them off unless the site has a certificate. The QR code and the allowed networks work over http.
+
+The page shows the **server's** time (not the phone's) and uses fetch for a smooth result; without JavaScript the form still works (full page reload with the result).
+
+The punch is stored with method `web` and, in its details, the address, the GPS distance and the selfie file.
+
+---
+
+## 9. Shifts, schedules, holidays, leaves
+
+* **Shift**: name, start, end (an end earlier than the start means it ends the next day), fixed break, grace for arrival and for departure, working days (Sunday = 0 ... Saturday = 6; default Sunday-Thursday), overtime on/off and threshold, colour. A shift used by employees can be deactivated but not deleted.
+* **Employee shift**: one default shift per employee.
+* **Exceptions and rotations** (*Shifts > Exception for one employee*): another shift, or a day off, for one employee between two dates (up to 90 days), stored per date in `employee_schedule`. A rotation is simply a series of exceptions.
+* **Holidays**: one row per date. A multi-day holiday creates one row per day. "Add the fixed national holidays" fills January 1, Yennayer (January 12), May 1, July 5 and November 1 for a year. **Religious holidays move every year: add them by hand once announced.**
+* **Leaves**: types annual, sick, unpaid, maternity, other. An approved leave turns missing punches into *leave* instead of *absent*. Recorded by HR / administrator (there is no employee request flow yet).
+
+Saving any of these recalculates the affected days (the last 35-60 days for shifts and holidays).
+
+---
+
+## 10. Salary payment tracking
+
+This is **tracking, not payroll**: no tax, no social-security calculation, no legal template. It answers "who has been paid this month, how much, when, by whom" and prints a statement.
+
+**Lifecycle**
+
+1. In *Settings* you choose the **pay day** (day of the month, `0` = last day) and the **first month to follow** (default: the month of installation, so history does not flood the list; choose an earlier month to add past months).
+2. For every active employee with a salary above zero, the line `(employee, month)` is **created when the pay day of that month has arrived** (checked when the dashboard or the payroll page opens, and by the worker). The salary of the employee at that moment is copied into the line; later salary changes do not alter existing lines. An employee hired in a month starts at that month; an employee with an end date stops after that month.
+3. Open the line, adjust **additions** (bonus, overtime...) and **deductions** (advance, absence...) if needed. The dialog also shows, for information only, the month's absences, lateness and overtime from attendance. *Save amounts only* keeps the line unpaid.
+4. **Mark paid**: choose method (cash, bank transfer, CCP, other), date (not in the future) and note. The line is closed and gets a statement number `BP-YYYY-NNNN` (sequence kept in the database, assigned inside a transaction).
+5. **Print the statement** (one, or all paid lines of the month): company name, number, employee details, amounts, method, date, user who paid, signature boxes. Print styles are built in.
+6. Lines unpaid after the pay day show as *overdue* and on the dashboard. An administrator can **reopen** a paid line to correct it: its number is cancelled and a new one is issued on the next payment; both actions are in the activity log.
+
+---
+
+## 11. Reports
+
+*Reports* shows one row per employee and one column per day of the month with codes: `P` present, `L` present but late, `A` absent, `V` leave, `H` holiday, `I` missing punch, `-` day off; weekends shaded. Totals per employee: days present, absent, days late, late minutes, overtime minutes, worked hours. Filter by department, move month by month, print.
+
+**Export (Excel)** gives a CSV in UTF-8 with a byte-order mark and `;` as separator, which is what Excel expects in French and Arabic settings. Cells that start with `=`, `+`, `-`, `@` are prefixed so a name can never run as a formula.
+
+---
+
+## 12. Roles and permissions
+
+| | Administrator | HR |
+|---|:-:|:-:|
+| Dashboard, attendance, punches, employees, shifts, leaves, holidays, devices (add / edit / approve / import), salary payments, reports, entrance screen, own account | yes | yes |
+| Settings, users, activity log | yes | no (403) |
+| Delete a punch, remove a device, reopen a paid line | yes | no |
+| Recalculate replacing days edited by hand | yes | no |
+
+The last active administrator cannot be deactivated or demoted. Employees do not sign in; they use the clock page.
+
+---
+
+## 13. Settings reference
+
+Stored in the `settings` table (key / value). Changed in *Settings*; the defaults below apply when a key is missing.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `company_name` | My Company | Shown in the menu, titles, statements |
+| `default_lang` | ar | Language for people with no choice yet |
+| `timezone` | Africa/Algiers | Time zone of every time shown and stored |
+| `currency` | DZD | Printed after amounts |
+| `pay_day` | 28 | Day of the month salary lines appear; 0 = last day |
+| `payroll_start` | month of install | First month that gets salary lines |
+| `statement_seq` | 0 | Last statement number issued |
+| `dedupe_minutes` | 5 | Punches closer than this count once |
+| `window_before` / `window_after` | 180 / 360 | Minutes around a shift that still belong to its day |
+| `clock_enabled` | 1 | Web clock page on/off |
+| `clock_require_qr` | 0 | Require the rotating QR code |
+| `clock_allowed_nets` | empty | Allowed networks, one per line; empty = everywhere |
+| `public_url` | empty | Address phones use, put in the QR code (else the computer's network address is guessed) |
+| `clock_geo_enabled`, `clock_lat`, `clock_lng`, `clock_radius` | 0, -, -, 150 | GPS circle (metres) |
+| `clock_require_selfie` | 0 | Selfie at each punch |
+| `auto_approve_devices` | 1 | Approve terminals of the local network by themselves |
+| `last_recalc` | 0 | Internal: throttles the automatic recalculation |
+| `schema_version` | 1 | Internal |
+
+---
+
+## 14. Data model
+
+`database/schema.sql`, InnoDB, utf8mb4. Foreign keys protect history: employees are deactivated, never deleted; salary lines cannot be orphaned.
+
+| Table | Holds |
+|---|---|
+| `settings` | Key / value settings |
+| `users`, `login_attempts` | Administrators and HR; failed sign-ins and failed web-clock PINs (for the locks) |
+| `departments`, `shifts`, `employees` | The people and their time rules; `employees.code` is the device user number and is unique |
+| `employee_schedule` | Per-date exception: another shift, or `NULL` = day off |
+| `holidays`, `leaves` | Public holidays; leaves with type and period |
+| `devices`, `device_users` | Terminals (serial unique, approval, last seen, stamp) and the people each one reported |
+| `punches` | **Raw facts**: employee (or `NULL`), device user number, time, device (`0` = web / manual / file), direction, method, JSON details, who created it. Unique key `(device_id, device_user_id, punched_at)` makes every import idempotent |
+| `attendance_days` | **Derived**: one row per employee and day: status, first in, last out, punch count, scheduled / worked / late / early / overtime minutes, anomaly flags, `manual`, note. Primary key `(employee_id, work_date)` |
+| `payments` | One row per employee and month: amounts, due date, status, paid at / by / method, statement number. Unique `(employee_id, period)` |
+| `audit_log` | Who did what, to which record, with details and address |
+
+---
+
+## 15. Code tour
+
+```
+public/                   the only folder the web server shows
+  index.php               front controller (headers, language, routing, error page)
+  assets/css/app.css      one stylesheet: light, dark, LTR, RTL (logical properties), phone, print
+  assets/js/              app.js (dialogs, live dashboard), clock.js, kiosk.js, payroll.js, theme.js
+  assets/vendor/qrcode.js QR generator (MIT), drawn in the browser, works offline
+app/
+  bootstrap.php           autoloader, helpers, time zone
+  routes.php              every route with its role
+  Core/                   Config, Db (PDO), Settings, I18n, Auth, Csrf, Router, View, Audit, helpers, ui
+  Controllers/            one class per area (Employee, Attendance, Payroll, Device, Clock, Iclock, ...)
+  Services/               AttendanceCalculator (pure), AttendanceService, PunchService, ClockService, PayrollService, Installer
+  Devices/                Adms (push protocol), CsvImporter
+views/                    PHP templates (escaped with e()), layouts, partials (icon sprite, language switch)
+lang/                     ar.php, fr.php, en.php (flat key => text)
+database/schema.sql       whole schema
+bin/                      install, worker, recalc, backup, check-lang
+tests/                    calc_test.php, parse_test.php, adms_test.sh
+config/config.php         written by the installer (never committed)
+storage/                  logs, backups, selfies (never served)
+```
+
+**Conventions**
+
+* No inline JavaScript (the Content-Security-Policy forbids it): pages are driven by `data-` attributes read by `app.js`. A button with `data-dialog="id"` opens `<dialog id>` and fills its fields from `data-fill='{"name":"value"}'`.
+* Every value shown goes through `e()`. Every query is prepared. Every POST form has `csrf_field()`.
+* Redirect after POST; messages through `flash()`.
+
+**Adding a language:** copy `lang/en.php` to `lang/xx.php`, translate the values, add the code to `I18n::LANGS`; `php bin\check-lang.php` verifies the keys and placeholders match.
+
+**Adding a device brand:** a class in `app/Devices/` that turns the brand's data into rows `['code', 'ts', 'method', 'direction']` and hands them to `PunchService::recordMany($rows, $deviceId)`. Everything after that (matching, de-duplication, recalculation, alerts) already exists.
+
+---
+
+## 16. Security
+
+* **Passwords and PINs** hashed with `password_hash`; rehashed when the algorithm improves; unknown user and wrong password take the same time.
+* **Sessions**: HttpOnly, SameSite=Lax, `Secure` over https, id regenerated at sign-in, 8-hour idle timeout.
+* **Sign-in lock**: 8 failures per address in 15 minutes.
+* **CSRF**: a token in every form and in the fetch header of the clock page; checked on every POST except the terminal endpoints (which have no browser).
+* **SQL**: prepared statements everywhere; the few interpolated numbers are cast to integers.
+* **XSS**: all output escaped; strict Content-Security-Policy `script-src 'self'` (no inline scripts), `frame-ancestors 'none'`, `X-Content-Type-Options`, `Referrer-Policy`, camera and geolocation allowed only for the site itself.
+* **Open redirects** refused (`next` and `back` must be a path inside the site).
+* **Uploads**: size-limited, parsed as text, never stored or executed; selfies are validated as JPEG and served only through an authenticated route that reads the file name from the database.
+* **Files**: web server shows `public/` only; private folders also deny access by `.htaccess`.
+* **Clock page**: lockouts, identical messages for unknown number and wrong PIN, QR token signed with a secret that never leaves the server.
+* **Terminals**: unapproved devices get `403` and keep their data; registration is capped.
+* **Accountability**: the activity log records sign-ins, employee, shift, leave, holiday, device, settings and user changes, manual punches and deletions, day edits, imports, payments, reopenings, exports.
+
+What to do on the company side: keep `config/config.php` private, back up (next section), switch off automatic approval of terminals if other people share the network, give the computer a fixed address, use https if GPS or selfie are wanted.
+
+---
+
+## 17. Background jobs and backups
+
+The platform does the periodic work itself whenever someone opens the dashboard or the payroll page. A worker makes sure it also happens when nobody does.
+
+| Command | What it does |
+|---|---|
+| `php bin\worker.php` | Runs forever: every minute creates salary lines that became due and recalculates today and yesterday. `start.bat` launches it. |
+| `php bin\worker.php --once` | One pass, for the Windows Task Scheduler (every minute) when you use Apache instead of `start.bat`. |
+| `php bin\recalc.php --from=2026-10-01 --to=2026-10-31 [--force]` | Recalculates a period from the punches. `--force` also replaces hand-edited days. |
+| `php bin\backup.php [--keep=30]` | Dumps the whole database to `storage\backups\attendance-YYYYMMDD-HHMM.sql`, keeps the last 30. Uses `mysqldump` of XAMPP (or the `MYSQLDUMP` environment variable). The password is passed through the environment, never on the command line. |
+
+**Task Scheduler** (program `C:\xampp\php\php.exe`, start in `C:\work\working`): `bin\worker.php --once` every minute; `bin\backup.php` every night. **Copy `storage\backups` to a USB key or another computer regularly:** a backup on the same disk does not survive a dead disk. Restoring was tested: create an empty database and import the `.sql` file.
+
+---
+
+## 18. Tests
+
+```
+php tests\calc_test.php        50 checks: every attendance rule (no database)
+php tests\parse_test.php       34 checks: terminal lines, import files, networks, GPS distance
+php bin\check-lang.php         the three languages have the same keys and placeholders, and every key used in the code exists
+bash tests/adms_test.sh        23 checks: a simulated terminal talks to a running copy of the platform
+```
+
+`adms_test.sh` needs a running copy (for example `php -S 127.0.0.1:8099 -t public public\index.php`) and a demo installation: `bash tests/adms_test.sh http://127.0.0.1:8099 <database>`.
+
+Beyond these, the platform was exercised in a real browser (Chrome, Playwright) on a throw-away database: the setup wizard with its error cases, every page in three languages, roles and 403s, the clock rules (QR, GPS, selfie, lockouts), file import, leaves, holidays, manual punches, day edits, salary payment and statements, CSV export, CSRF, the activity log, Apache under a sub-folder, and no horizontal overflow on a 390 px phone for any page in any language. Those browser scripts are not part of the repository.
+
+---
+
+## 19. Troubleshooting
+
+| Problem | Likely cause and fix |
+|---|---|
+| Wizard says it cannot connect | MySQL is not started in XAMPP, or the user / password is wrong. |
+| Wizard says an extension is missing | Enable `pdo_mysql` / `mbstring` / `openssl` in `C:\xampp\php\php.ini`, restart. |
+| A page says "Something went wrong" | See `storage\logs\php-error.log`. |
+| Terminal does not appear in *Devices* | Same network? IP and port right? Firewall allows the port? Open `http://<computer>:<port>/iclock/getrequest?SN=TEST` in a browser from another machine: it must answer `OK`. |
+| Terminal appears but "Waiting for approval" | Click *Approve* (or enable automatic approval in Settings). Its records are kept by the terminal until then. |
+| Punches arrive but show "No employee" | The employee number differs from the terminal's number. Create the employee with that number: punches link automatically. |
+| Everyone is "absent" or nothing is late | The employee has no shift, or the shift's working days do not include that day. |
+| Wrong times | The terminal's own clock is wrong (it is trusted as is), or the platform's time zone setting is wrong. |
+| Phones cannot open the clock page | Use the computer's network address (not `localhost`), allow the port in the firewall, same Wi-Fi. |
+| GPS / selfie always fail | Phones require https for them. Turn them off, or install a certificate. |
+| QR code leads to `localhost` | Fill *Address employees open* in Settings. |
+| Locked out after wrong passwords | Wait 15 minutes. |
+| Salary lines missing for a month | Check *First month to follow* and the pay day in Settings; lines appear only once the pay day has arrived. |
+| A day is stuck with wrong values | It was edited by hand: *Attendance > Recalculate* with "replace days edited by hand" (administrator). |
+
+---
+
+## 20. Limits and roadmap
+
+**Not built (by decision or for lack of a device to test with)**
+
+* Real terminal validation of the push protocol; ZK network pull; Hikvision, Dahua, Suprema, Anviz adapters.
+* Employee self-service portal and leave requests with approval.
+* PDF reports (print to PDF from the browser works), Excel `.xlsx` (CSV opens in Excel).
+* Payroll calculation (tax, social security): by design the salary part only tracks payments.
+* Multi-company in one installation (by design each company has its own copy).
+* Notifications by e-mail / WhatsApp.
+
+**Known behaviours to be aware of**
+
+* A day's window can overlap the next one if two consecutive shifts are very close; a punch may then count for both days.
+* Lunch punches are not used to compute the break: the shift's fixed break is deducted.
+* The terminal's clock is trusted.
+* The built-in server of `start.bat` handles one request at a time: fine for 10-50 people, use Apache beyond that.
+
+---
+
+## 21. Third-party code
+
+* **qrcode-generator** by Kazuhiko Arase, MIT licence, in `public/assets/vendor/qrcode.js`. See [THIRD_PARTY.md](THIRD_PARTY.md).
+
+Everything else is written for this project. No licence has been chosen for the project's own code yet.
