@@ -36,6 +36,6 @@ use App\Core\Settings;
     </form>
     <?php endif; ?>
   </div>
-  <p class="muted" style="text-align:center;margin-top:14px"><small><a href="<?= e(url('login')) ?>"><?= e(t('clock.admin_link')) ?></a></small></p>
+  <p class="muted" style="text-align:center;margin-top:14px"><small><a href="<?= e(url('me/login')) ?>"><?= e(t('auth.portal_link')) ?></a> · <a href="<?= e(url('login')) ?>"><?= e(t('clock.admin_link')) ?></a></small></p>
 </div>
 <script src="<?= e(asset('js/clock.js')) ?>" defer></script>

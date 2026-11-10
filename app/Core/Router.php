@@ -13,12 +13,12 @@ final class Router
 
     public function get(string $path, array $handler, array $opts = []): void
     {
-        $this->routes['GET'][$path] = [$handler, $opts + ['auth' => true, 'roles' => null, 'csrf' => false]];
+        $this->routes['GET'][$path] = [$handler, $opts + ['auth' => true, 'roles' => null, 'csrf' => false, 'portal' => false]];
     }
 
     public function post(string $path, array $handler, array $opts = []): void
     {
-        $this->routes['POST'][$path] = [$handler, $opts + ['auth' => true, 'roles' => null, 'csrf' => true]];
+        $this->routes['POST'][$path] = [$handler, $opts + ['auth' => true, 'roles' => null, 'csrf' => true, 'portal' => false]];
     }
 
     public function dispatch(string $method, string $path): void
@@ -33,7 +33,11 @@ final class Router
         if ($o['csrf'] && !Csrf::valid()) {
             $this->fail(419);
         }
-        if ($o['auth']) {
+        if ($o['portal']) {                                 // employee portal: signed in as an employee, not as staff
+            if (!EmployeeAuth::check()) {
+                redirect('me/login');
+            }
+        } elseif ($o['auth']) {
             if (!Auth::check()) {
                 $next = $method === 'GET' ? '?next=' . rawurlencode($path . (empty($_SERVER['QUERY_STRING']) ? '' : '?' . $_SERVER['QUERY_STRING'])) : '';
                 redirect('login' . $next);

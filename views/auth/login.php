@@ -18,6 +18,6 @@
       <div class="field"><label for="p"><?= e(t('auth.password')) ?></label><input class="input" id="p" name="password" type="password" autocomplete="current-password" required></div>
       <button class="btn primary" type="submit"><?= e(t('auth.signin')) ?></button>
     </form>
-    <p class="muted" style="margin:16px 0 0;text-align:center"><a href="<?= e(url('clock')) ?>"><?= icon('clock') ?> <?= e(t('auth.clock_link')) ?></a></p>
+    <p class="muted" style="margin:16px 0 0;text-align:center"><a href="<?= e(url('clock')) ?>"><?= icon('clock') ?> <?= e(t('auth.clock_link')) ?></a><br><a href="<?= e(url('me/login')) ?>"><?= icon('user') ?> <?= e(t('auth.portal_link')) ?></a></p>
   </div>
 </div>

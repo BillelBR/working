@@ -8,7 +8,7 @@ Each company installs **its own copy on a computer of its own** (XAMPP on Window
 * Works **offline**: no CDN, no external font, no outside service.
 * Stack: **PHP 8.2, MySQL / MariaDB, plain HTML, CSS and JavaScript**. No framework, no Composer, no build step.
 
-> Status in one paragraph: everything that does not need a physical terminal is built and tested (see [Tests](#18-tests)). The terminal side (push protocol of ZKTeco-type devices) is built from the protocol and tested against a simulated terminal, **not yet against a physical one**. Reading a terminal over the network (ZK "pull") and other brands are not built yet. Details in [Device support](#7-connecting-attendance-devices).
+> Status in one paragraph: everything that does not need a physical terminal is built and tested (see [Tests](#19-tests)). The terminal side (push protocol of ZKTeco-type devices) is built from the protocol and tested against a simulated terminal, **not yet against a physical one**. Reading a terminal over the network (ZK "pull") and other brands are not built yet. Details in [Device support](#7-connecting-attendance-devices).
 
 ---
 
@@ -23,18 +23,19 @@ Each company installs **its own copy on a computer of its own** (XAMPP on Window
 7. [Connecting attendance devices](#7-connecting-attendance-devices)
 8. [The web clock page](#8-the-web-clock-page)
 9. [Shifts, schedules, holidays, leaves](#9-shifts-schedules-holidays-leaves)
-10. [Salary payment tracking](#10-salary-payment-tracking)
-11. [Reports](#11-reports)
-12. [Roles and permissions](#12-roles-and-permissions)
-13. [Settings reference](#13-settings-reference)
-14. [Data model](#14-data-model)
-15. [Code tour](#15-code-tour)
-16. [Security](#16-security)
-17. [Background jobs and backups](#17-background-jobs-and-backups)
-18. [Tests](#18-tests)
-19. [Troubleshooting](#19-troubleshooting)
-20. [Limits and roadmap](#20-limits-and-roadmap)
-21. [Third-party code](#21-third-party-code)
+10. [Employee portal and leave requests](#10-employee-portal-and-leave-requests)
+11. [Salary payment tracking](#11-salary-payment-tracking)
+12. [Reports](#12-reports)
+13. [Roles and permissions](#13-roles-and-permissions)
+14. [Settings reference](#14-settings-reference)
+15. [Data model](#15-data-model)
+16. [Code tour](#16-code-tour)
+17. [Security](#17-security)
+18. [Background jobs and backups](#18-background-jobs-and-backups)
+19. [Tests](#19-tests)
+20. [Troubleshooting](#20-troubleshooting)
+21. [Limits and roadmap](#21-limits-and-roadmap)
+22. [Third-party code](#22-third-party-code)
 
 ---
 
@@ -46,6 +47,7 @@ Each company installs **its own copy on a computer of its own** (XAMPP on Window
 | **Daily result** | Arrival, departure, hours worked, late, early leave, overtime, absence, missing punch; fixed breaks; night shifts; holidays; leaves; days worked on a day off. |
 | **People** | Employees with department, job title, shift, salary, hire / end date, PIN for the web clock. Deactivate instead of delete: history is kept. |
 | **Time rules** | Shifts (hours, working days, break, grace for late / early, overtime threshold), one-day exceptions and rotations, public holidays, leaves. |
+| **Employee portal** | Employees sign in at `/me` with their number and PIN: today, their attendance of any month, annual leave balance, **leave requests** (HR approves or rejects), paid salary statements, change of PIN. |
 | **Salary payments** | Not a payroll engine. A line per employee and month appears when the pay day arrives; mark it paid, print the statement. |
 | **Reports** | Monthly sheet (employee x day), totals, CSV export for Excel, print. |
 | **Dashboard** | Who arrived, who is inside, late, absent, on leave; latest punches; 7-day chart; alerts (overdue salaries, silent devices, unknown device numbers, missing punches). Refreshes by itself. |
@@ -98,7 +100,7 @@ On the company computer also do:
 
 * give it a **fixed IP address** (router or Windows network settings) so that terminals and phones always find it;
 * allow the port in the **Windows firewall** (80 for Apache, 8080 for `start.bat`);
-* schedule the worker and the backup in the Windows Task Scheduler ([section 17](#17-background-jobs-and-backups)).
+* schedule the worker and the backup in the Windows Task Scheduler ([section 18](#18-background-jobs-and-backups)).
 
 ### 3.3 Command-line installation
 
@@ -130,7 +132,8 @@ Options: `--db-host`, `--db-port`, `--db-user`, `--db-pass`, `--tz`, `--name`.
 | See raw punches, add a forgotten punch | **Punches** |
 | Add an employee | **Employees > New employee** (the number must equal the number typed on the terminal) |
 | Define work hours | **Shifts** |
-| Record a leave / a holiday | **Leaves** / **Holidays** |
+| Answer leave requests, record a leave / a holiday | **Leaves** (requests waiting are at the top, with a badge in the menu) / **Holidays** |
+| Give employees their own space | Share `http://<computer>/me`; they sign in with number + PIN (**Settings > Employee portal** to limit it) |
 | Pay salaries | **Salary payments** (pick the month, *Mark paid*, print) |
 | Monthly sheet, Excel export | **Reports** |
 | Connect a terminal, import a file | **Devices** |
@@ -309,13 +312,67 @@ The punch is stored with method `web` and, in its details, the address, the GPS 
 * **Employee shift**: one default shift per employee.
 * **Exceptions and rotations** (*Shifts > Exception for one employee*): another shift, or a day off, for one employee between two dates (up to 90 days), stored per date in `employee_schedule`. A rotation is simply a series of exceptions.
 * **Holidays**: one row per date. A multi-day holiday creates one row per day. "Add the fixed national holidays" fills January 1, Yennayer (January 12), May 1, July 5 and November 1 for a year. **Religious holidays move every year: add them by hand once announced.**
-* **Leaves**: types annual, sick, unpaid, maternity, other. An approved leave turns missing punches into *leave* instead of *absent*. Recorded by HR / administrator (there is no employee request flow yet).
+* **Leaves**: types annual, sick, unpaid, maternity, other. An approved leave turns missing punches into *leave* instead of *absent*. HR records them directly, or employees ask for them on the portal (next section).
 
 Saving any of these recalculates the affected days (the last 35-60 days for shifts and holidays).
 
 ---
 
-## 10. Salary payment tracking
+## 10. Employee portal and leave requests
+
+Employees get their own space at `/me` (for example `http://192.168.1.10:8080/me`). They sign in with **the employee number and the PIN they already use on the clock page**: nothing new to create or remember.
+
+### 10.1 What an employee sees
+
+| Page | Content |
+|---|---|
+| **Home** | Today (status, shift, punches), annual leave balance with a progress bar, the next approved leave, requests waiting for an answer, the month at a glance (present, absent, late, overtime), the last paid salary with its statement |
+| **My attendance** | Any past month, day by day: status, arrival, departure, worked time, late, overtime, with the totals. A reminder that HR can correct a day |
+| **My leaves** | Balance, a form to ask for a leave, and the list of all his requests with their status and the answer of HR; waiting requests can be withdrawn |
+| **My payments** | Months recorded as paid (amount, date, method) with the printable statement of each; unpaid months show as due / overdue |
+| **My PIN** | Change the PIN (the current PIN is required); the new one also applies to the clock page |
+
+Only the signed-in employee's data is ever read: every query is filtered by the employee stored in the session. The few addresses that carry an id (a statement, withdrawing a request) check that the record belongs to the employee, so changing the number in the address shows nothing and changes nothing (tested).
+
+### 10.2 Signing in
+
+* Same lock rules as the clock page: five wrong PINs lock that employee number for 15 minutes, twenty from one address lock the address; an unknown number and a wrong PIN give the same message.
+* The employee session is **separate from the back office**: being signed in as an administrator does not open the portal and the reverse. It ends after 30 minutes without a click.
+* An employee without a PIN cannot sign in: HR sets one on the employee's page.
+* In *Settings > Employee portal*: switch the portal on or off, and limit it to some networks (same format as for the clock page; empty = everywhere, the computer running the platform is always allowed). If employees should not reach their salary statements from outside the company, limit it to the company network.
+
+### 10.3 Leave requests, step by step
+
+```
+employee asks            HR answers                 effect
+-----------------        ------------------------   ----------------------------------------
+status: waiting   --->   Approve  -> approved  --->  attendance recalculated: leave, not absence
+                  --->   Reject   -> rejected  --->  nothing changes; the employee reads the reason
+                  --->   (employee withdraws)  --->  the request disappears
+```
+
+1. The employee chooses a type, the first and last day and an optional note. The request is **waiting** and changes nothing yet.
+2. Checks made by the server: type is one of the five; valid dates; end not before start; at most **120 days**; not more than **30 days in the past** (a sick leave can be declared afterwards; older ones go through HR); not more than 400 days ahead; **no overlap** with another waiting or approved leave of the same employee.
+3. HR is told: a red chip on the dashboard, a numbered badge on *Leaves* in the menu, and a highlighted block at the top of the *Leaves* page.
+4. For each request HR sees employee, type, dates, number of days and the note; for annual leave also the **balance left** and an **"Over the balance"** warning when the request is longer than what remains (HR may still approve).
+5. **Approve** (one click) or **Reject** (a reason is required: the employee reads it). Approving re-checks that no other approved leave was recorded on those days in the meantime, then recalculates the attendance of those days.
+6. The employee sees the answer on the same page. There is no e-mail or message: the dashboard and the portal are the notification.
+7. HR can still **record a leave directly** (approved at once). It is refused if it overlaps a waiting or approved leave. HR can delete a leave in any state; deleting an approved one recalculates attendance again.
+
+### 10.4 The annual leave balance
+
+* Yearly allowance in *Settings* (default **30**, counted in **calendar days**).
+* Used = approved leaves of type *annual* inside the calendar year. A leave that crosses New Year is split: each year counts only its own days (26 December to 5 January uses 6 days of one year and 5 of the next). Waiting requests are shown separately and are not subtracted until approved.
+* Other types (sick, unpaid, maternity, other) do not use the annual allowance.
+* The balance can become negative if HR approves more than the allowance; it is shown in red.
+
+### 10.5 Upgrading an existing installation
+
+New versions change the database structure when needed. `database/schema.sql` always describes the latest structure (fresh installs get it directly). An older database is brought up to date by `app/Services/Migrator.php` on the first request after the update (any page, a terminal call or a `bin/` script): it checks `schema_version`, applies each missing step under a database lock, and every step checks before changing, so it is safe to run twice. Existing data is kept (tested by downgrading a database and loading a page). **Make a backup before updating anyway** (`php bin\backup.php`).
+
+---
+
+## 11. Salary payment tracking
 
 This is **tracking, not payroll**: no tax, no social-security calculation, no legal template. It answers "who has been paid this month, how much, when, by whom" and prints a statement.
 
@@ -330,7 +387,7 @@ This is **tracking, not payroll**: no tax, no social-security calculation, no le
 
 ---
 
-## 11. Reports
+## 12. Reports
 
 *Reports* shows one row per employee and one column per day of the month with codes: `P` present, `L` present but late, `A` absent, `V` leave, `H` holiday, `I` missing punch, `-` day off; weekends shaded. Totals per employee: days present, absent, days late, late minutes, overtime minutes, worked hours. Filter by department, move month by month, print.
 
@@ -338,20 +395,20 @@ This is **tracking, not payroll**: no tax, no social-security calculation, no le
 
 ---
 
-## 12. Roles and permissions
+## 13. Roles and permissions
 
 | | Administrator | HR |
 |---|:-:|:-:|
-| Dashboard, attendance, punches, employees, shifts, leaves, holidays, devices (add / edit / approve / import), salary payments, reports, entrance screen, own account | yes | yes |
+| Dashboard, attendance, punches, employees, shifts, leaves (**approve / reject requests**, record, delete), holidays, devices (add / edit / approve / import), salary payments, reports, entrance screen, own account | yes | yes |
 | Settings, users, activity log | yes | no (403) |
 | Delete a punch, remove a device, reopen a paid line | yes | no |
 | Recalculate replacing days edited by hand | yes | no |
 
-The last active administrator cannot be deactivated or demoted. Employees do not sign in; they use the clock page.
+The last active administrator cannot be deactivated or demoted. **Employees** are not users of the back office: they use the clock page and their own portal (`/me`), which only ever shows their own data.
 
 ---
 
-## 13. Settings reference
+## 14. Settings reference
 
 Stored in the `settings` table (key / value). Changed in *Settings*; the defaults below apply when a key is missing.
 
@@ -372,13 +429,16 @@ Stored in the `settings` table (key / value). Changed in *Settings*; the default
 | `public_url` | empty | Address phones use, put in the QR code (else the computer's network address is guessed) |
 | `clock_geo_enabled`, `clock_lat`, `clock_lng`, `clock_radius` | 0, -, -, 150 | GPS circle (metres) |
 | `clock_require_selfie` | 0 | Selfie at each punch |
+| `portal_enabled` | 1 | Employee portal on/off |
+| `portal_allowed_nets` | empty | Networks allowed for the portal, one per line; empty = everywhere |
+| `annual_leave_days` | 30 | Yearly allowance of annual leave, in calendar days |
 | `auto_approve_devices` | 1 | Approve terminals of the local network by themselves |
 | `last_recalc` | 0 | Internal: throttles the automatic recalculation |
 | `schema_version` | 1 | Internal |
 
 ---
 
-## 14. Data model
+## 15. Data model
 
 `database/schema.sql`, InnoDB, utf8mb4. Foreign keys protect history: employees are deactivated, never deleted; salary lines cannot be orphaned.
 
@@ -388,7 +448,7 @@ Stored in the `settings` table (key / value). Changed in *Settings*; the default
 | `users`, `login_attempts` | Administrators and HR; failed sign-ins and failed web-clock PINs (for the locks) |
 | `departments`, `shifts`, `employees` | The people and their time rules; `employees.code` is the device user number and is unique |
 | `employee_schedule` | Per-date exception: another shift, or `NULL` = day off |
-| `holidays`, `leaves` | Public holidays; leaves with type and period |
+| `holidays`, `leaves` | Public holidays; leaves with type, period, status (`pending` / `approved` / `rejected`), who decided and when, the reason of a refusal, and whether the employee asked for it (`requested_by_employee`). Only `approved` rows affect attendance |
 | `devices`, `device_users` | Terminals (serial unique, approval, last seen, stamp) and the people each one reported |
 | `punches` | **Raw facts**: employee (or `NULL`), device user number, time, device (`0` = web / manual / file), direction, method, JSON details, who created it. Unique key `(device_id, device_user_id, punched_at)` makes every import idempotent |
 | `attendance_days` | **Derived**: one row per employee and day: status, first in, last out, punch count, scheduled / worked / late / early / overtime minutes, anomaly flags, `manual`, note. Primary key `(employee_id, work_date)` |
@@ -397,7 +457,7 @@ Stored in the `settings` table (key / value). Changed in *Settings*; the default
 
 ---
 
-## 15. Code tour
+## 16. Code tour
 
 ```
 public/                   the only folder the web server shows
@@ -408,11 +468,11 @@ public/                   the only folder the web server shows
 app/
   bootstrap.php           autoloader, helpers, time zone
   routes.php              every route with its role
-  Core/                   Config, Db (PDO), Settings, I18n, Auth, Csrf, Router, View, Audit, helpers, ui
-  Controllers/            one class per area (Employee, Attendance, Payroll, Device, Clock, Iclock, ...)
-  Services/               AttendanceCalculator (pure), AttendanceService, PunchService, ClockService, PayrollService, Installer
+  Core/                   Config, Db (PDO), Settings, I18n, Auth (staff), EmployeeAuth (portal), Csrf, Router, View, Audit, helpers, ui
+  Controllers/            one class per area (Employee, Attendance, Leave, Payroll, Device, Clock, Portal, Iclock, ...)
+  Services/               AttendanceCalculator (pure), AttendanceService, PunchService, ClockService, PayrollService, LeaveService, Migrator, Installer
   Devices/                Adms (push protocol), CsvImporter
-views/                    PHP templates (escaped with e()), layouts, partials (icon sprite, language switch)
+views/                    PHP templates (escaped with e()), layouts (back office, plain pages, employee portal), partials (icon sprite, language switch), portal/
 lang/                     ar.php, fr.php, en.php (flat key => text)
 database/schema.sql       whole schema
 bin/                      install, worker, recalc, backup, check-lang
@@ -433,7 +493,7 @@ storage/                  logs, backups, selfies (never served)
 
 ---
 
-## 16. Security
+## 17. Security
 
 * **Passwords and PINs** hashed with `password_hash`; rehashed when the algorithm improves; unknown user and wrong password take the same time.
 * **Sessions**: HttpOnly, SameSite=Lax, `Secure` over https, id regenerated at sign-in, 8-hour idle timeout.
@@ -445,6 +505,7 @@ storage/                  logs, backups, selfies (never served)
 * **Uploads**: size-limited, parsed as text, never stored or executed; selfies are validated as JPEG and served only through an authenticated route that reads the file name from the database.
 * **Files**: web server shows `public/` only; private folders also deny access by `.htaccess`.
 * **Clock page**: lockouts, identical messages for unknown number and wrong PIN, QR token signed with a secret that never leaves the server.
+* **Employee portal**: separate session from the back office, 30-minute idle limit, the same lockouts and identical messages as the clock page, every query bound to the employee of the session (no way to read or change another person's data by editing an address), can be switched off or limited to the company network. What an employee does through the portal is written to the activity log with the employee's id (`by_employee`).
 * **Terminals**: unapproved devices get `403` and keep their data; registration is capped.
 * **Accountability**: the activity log records sign-ins, employee, shift, leave, holiday, device, settings and user changes, manual punches and deletions, day edits, imports, payments, reopenings, exports.
 
@@ -452,7 +513,7 @@ What to do on the company side: keep `config/config.php` private, back up (next 
 
 ---
 
-## 17. Background jobs and backups
+## 18. Background jobs and backups
 
 The platform does the periodic work itself whenever someone opens the dashboard or the payroll page. A worker makes sure it also happens when nobody does.
 
@@ -467,22 +528,23 @@ The platform does the periodic work itself whenever someone opens the dashboard 
 
 ---
 
-## 18. Tests
+## 19. Tests
 
 ```
 php tests\calc_test.php        50 checks: every attendance rule (no database)
 php tests\parse_test.php       34 checks: terminal lines, import files, networks, GPS distance
+php tests\leave_test.php       11 checks: leave day counting and the split of a leave across two years
 php bin\check-lang.php         the three languages have the same keys and placeholders, and every key used in the code exists
 bash tests/adms_test.sh        23 checks: a simulated terminal talks to a running copy of the platform
 ```
 
 `adms_test.sh` needs a running copy (for example `php -S 127.0.0.1:8099 -t public public\index.php`) and a demo installation: `bash tests/adms_test.sh http://127.0.0.1:8099 <database>`.
 
-Beyond these, the platform was exercised in a real browser (Chrome, Playwright) on a throw-away database: the setup wizard with its error cases, every page in three languages, roles and 403s, the clock rules (QR, GPS, selfie, lockouts), file import, leaves, holidays, manual punches, day edits, salary payment and statements, CSV export, CSRF, the activity log, Apache under a sub-folder, and no horizontal overflow on a 390 px phone for any page in any language. Those browser scripts are not part of the repository.
+Beyond these, the platform was exercised in a real browser (Chrome, Playwright) on a throw-away database: the setup wizard with its error cases, every page in three languages, roles and 403s, the clock rules (QR, GPS, selfie, lockouts), file import, leaves, holidays, manual punches, day edits, salary payment and statements, CSV export, CSRF, the activity log, Apache under a sub-folder, and no horizontal overflow on a 390 px phone for any page in any language. The employee portal got its own run (85 checks): sign-in and lockout, requesting / withdrawing / approving / rejecting leave and its effect on attendance, balance across two years, "cannot touch somebody else's statement or request", PIN change, switching the portal off, network limit, audit entries, and the three languages on a phone. The upgrade of an older database (`Migrator`) was tested by downgrading a database and loading a page, twice. Those browser scripts are not part of the repository.
 
 ---
 
-## 19. Troubleshooting
+## 20. Troubleshooting
 
 | Problem | Likely cause and fix |
 |---|---|
@@ -498,17 +560,21 @@ Beyond these, the platform was exercised in a real browser (Chrome, Playwright) 
 | GPS / selfie always fail | Phones require https for them. Turn them off, or install a certificate. |
 | QR code leads to `localhost` | Fill *Address employees open* in Settings. |
 | Locked out after wrong passwords | Wait 15 minutes. |
+| An employee cannot sign in to the portal | No PIN set on his page, wrong number, locked for 15 minutes after five wrong PINs, portal switched off or limited to other networks in Settings. |
+| Leave request refused | The message says why: overlapping another leave or request, more than 30 days in the past, longer than 120 days, or invalid dates. |
+| Leave approved but the day still shows absent | Press *Recalculate* on the Attendance page for that period; check that the leave covers a working day of his shift. |
+| A request does not appear for HR | HR sees waiting requests at the top of *Leaves* and as a badge in the menu; they disappear from there once answered. |
 | Salary lines missing for a month | Check *First month to follow* and the pay day in Settings; lines appear only once the pay day has arrived. |
 | A day is stuck with wrong values | It was edited by hand: *Attendance > Recalculate* with "replace days edited by hand" (administrator). |
 
 ---
 
-## 20. Limits and roadmap
+## 21. Limits and roadmap
 
 **Not built (by decision or for lack of a device to test with)**
 
 * Real terminal validation of the push protocol; ZK network pull; Hikvision, Dahua, Suprema, Anviz adapters.
-* Employee self-service portal and leave requests with approval.
+* Other employee requests through the portal (for example "I forgot to punch": today the employee tells HR, who adds the punch by hand), attaching a document (medical certificate) to a leave request.
 * PDF reports (print to PDF from the browser works), Excel `.xlsx` (CSV opens in Excel).
 * Payroll calculation (tax, social security): by design the salary part only tracks payments.
 * Multi-company in one installation (by design each company has its own copy).
@@ -520,10 +586,12 @@ Beyond these, the platform was exercised in a real browser (Chrome, Playwright) 
 * Lunch punches are not used to compute the break: the shift's fixed break is deducted.
 * The terminal's clock is trusted.
 * The built-in server of `start.bat` handles one request at a time: fine for 10-50 people, use Apache beyond that.
+* Leave days are calendar days (as is usual for the annual allowance in Algeria); the platform does not subtract weekends or holidays from a leave's length.
+* The portal uses the same PIN as the clock page, so a PIN that is easy to guess is a risk for both: the lockouts limit guessing, but ask employees to choose their own PIN (*My PIN*).
 
 ---
 
-## 21. Third-party code
+## 22. Third-party code
 
 * **qrcode-generator** by Kazuhiko Arase, MIT licence, in `public/assets/vendor/qrcode.js`. See [THIRD_PARTY.md](THIRD_PARTY.md).
 

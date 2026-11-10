@@ -67,7 +67,7 @@ final class Installer
             $secret = bin2hex(random_bytes(32));
             foreach ([
                 'company_name' => $company, 'default_lang' => $lang, 'timezone' => $tz, 'payroll_start' => date('Y-m'),
-                'statement_seq' => '0', 'schema_version' => '1',
+                'statement_seq' => '0', 'schema_version' => (string) Migrator::LATEST,
             ] as $k => $v) {
                 $pdo->prepare('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)')->execute([$k, $v]);
             }

@@ -32,6 +32,7 @@ if (\App\Core\Config::installed()) {
         if ($tz && in_array($tz, DateTimeZone::listIdentifiers(), true)) {
             date_default_timezone_set($tz);
         }
+        \App\Services\Migrator::run();             // an installation made by an older version is brought up to date here
     } catch (Throwable $e) {
         // database not reachable yet: the page that needs it will say so
     }

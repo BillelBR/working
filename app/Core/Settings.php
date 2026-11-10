@@ -26,6 +26,9 @@ final class Settings
         'clock_radius' => '150',
         'clock_allowed_nets' => '',     // one network per line: 192.168.1.0/24 or a single address
         'public_url' => '',             // address employees open on their phones, e.g. http://192.168.1.10:8080
+        'portal_enabled' => '1',        // employees can sign in to see their own attendance and ask for leave
+        'portal_allowed_nets' => '',    // same format as clock_allowed_nets; empty = everywhere
+        'annual_leave_days' => '30',    // yearly allowance, counted in calendar days
         'auto_approve_devices' => '1',
         'last_recalc' => '0',
         'schema_version' => '1',

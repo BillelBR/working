@@ -51,6 +51,16 @@ $b = static fn (string $k): string => chk(($s[$k] ?? '0') === '1');
   </section>
 
   <section class="card card-pad stack">
+    <h2><?= icon('user') ?> <?= e(t('settings.s_portal')) ?></h2>
+    <p class="muted" style="margin:0"><?= e(t('settings.portal_intro')) ?></p>
+    <div class="form-grid">
+      <div class="field wide"><label class="check"><input type="checkbox" name="portal_enabled" value="1"<?= $b('portal_enabled') ?>> <?= e(t('settings.portal_enabled')) ?></label></div>
+      <div class="field wide"><label for="pnets"><?= e(t('settings.portal_nets')) ?></label><textarea class="input" id="pnets" name="portal_allowed_nets" dir="ltr" placeholder="192.168.1.0/24"><?= e($s['portal_allowed_nets']) ?></textarea><span class="hint"><?= e(t('settings.portal_nets_hint')) ?></span></div>
+      <div class="field"><label for="ald"><?= e(t('settings.annual_leave')) ?></label><input class="input num" id="ald" name="annual_leave_days" type="number" min="0" max="366" value="<?= (int) $s['annual_leave_days'] ?>"><span class="hint"><?= e(t('settings.annual_leave_hint')) ?></span></div>
+    </div>
+  </section>
+
+  <section class="card card-pad stack">
     <h2><?= icon('device') ?> <?= e(t('settings.s_devices')) ?></h2>
     <label class="check"><input type="checkbox" name="auto_approve_devices" value="1"<?= $b('auto_approve_devices') ?>> <?= e(t('settings.auto_approve')) ?></label>
     <span class="hint muted"><?= e(t('settings.auto_approve_hint')) ?></span>

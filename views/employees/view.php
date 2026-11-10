@@ -29,6 +29,7 @@
   <section class="card card-pad stack">
     <h2><?= e(t('employees.s_clock')) ?></h2>
     <p class="muted" style="margin:0"><?= e($e['pin_hash'] ? t('employees.pin_is_set') : t('employees.pin_not_set')) ?></p>
+    <p class="muted" style="margin:0"><small><?= icon('info') ?> <?= e(t('employees.portal_hint')) ?></small></p>
     <form method="post" action="<?= e(url('employees/pin')) ?>" class="row">
       <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $e['id'] ?>">
       <input class="input num" name="pin" inputmode="numeric" pattern="\d{4,8}" maxlength="8" placeholder="<?= e(t('employees.pin_new')) ?>" autocomplete="new-password" style="flex:1;min-width:140px" required dir="ltr">

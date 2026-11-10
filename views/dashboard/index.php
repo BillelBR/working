@@ -7,12 +7,14 @@ $pct = $stats['expected'] > 0 ? (int) round($stats['arrived'] * 100 / $stats['ex
     <h1><?= e(t('dashboard.title')) ?></h1>
     <p><?= e(t('dashboard.today', ['date' => fmt_date(date('Y-m-d')), 'weekday' => weekday_name((int) date('w'))])) ?> · <span class="num" data-stamp><?= e(date('H:i:s')) ?></span></p>
   </div>
+  <a class="btn" href="<?= e(url('me/login')) ?>" target="_blank" rel="noopener"><?= icon('user') ?> <?= e(t('dashboard.open_portal')) ?></a>
   <a class="btn" href="<?= e(url('clock')) ?>" target="_blank" rel="noopener"><?= icon('clock') ?> <?= e(t('dashboard.open_clock')) ?></a>
   <a class="btn primary" href="<?= e(url('employees/edit')) ?>"><?= icon('plus') ?> <?= e(t('employees.new')) ?></a>
 </div>
 
 <?php
 $chips = [];
+if ($alerts['leaveRequests'] > 0) { $chips[] = ['bad', 'leaves', t('alerts.leave_requests', ['n' => $alerts['leaveRequests']])]; }
 if ($alerts['overdue'] > 0) { $chips[] = ['bad', 'payroll', t('alerts.overdue', ['n' => $alerts['overdue']])]; }
 if ($alerts['dueToday'] > 0) { $chips[] = ['warn', 'payroll', t('alerts.due_today', ['n' => $alerts['dueToday']])]; }
 if ($alerts['pending'] > 0) { $chips[] = ['bad', 'devices', t('alerts.pending_devices', ['n' => $alerts['pending']])]; }

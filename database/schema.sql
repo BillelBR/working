@@ -100,9 +100,13 @@ CREATE TABLE IF NOT EXISTS leaves (
   end_date DATE NOT NULL,
   status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'approved',
   reason VARCHAR(255) NULL,
-  decided_by INT UNSIGNED NULL,
+  decided_by INT UNSIGNED NULL,                         -- the user who approved or rejected (or recorded it)
+  decided_at DATETIME NULL,
+  decision_note VARCHAR(255) NULL,                      -- why it was rejected
+  requested_by_employee TINYINT(1) NOT NULL DEFAULT 0,  -- 1 = asked for on the employee portal, 0 = recorded by HR
   created_at DATETIME NOT NULL,
   KEY ix_leaves_emp (employee_id, start_date, end_date),
+  KEY ix_leaves_status (status),
   CONSTRAINT fk_leaves_emp FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

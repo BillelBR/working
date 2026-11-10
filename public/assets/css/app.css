@@ -223,6 +223,28 @@ body.plain { display: grid; place-items: center; min-height: 100vh; padding: 20p
 .kiosk .qr svg, .kiosk .qr img { display: block; width: min(60vmin, 360px); height: auto; }
 .kiosk .clock-time { font-size: 4.5rem; }
 
+/* employee portal */
+.big-num { font-size: 2.6rem; font-weight: 700; line-height: 1; }
+body.portal { background: var(--bg); }
+.portal-top { position: sticky; top: 0; z-index: 20; background: var(--surface); border-bottom: 1px solid var(--border); }
+.portal-bar { display: flex; align-items: center; gap: 6px; padding: 10px 16px; max-width: 1100px; margin-inline: auto; }
+.portal-bar .spacer { flex: 1; }
+.portal-bar .brand { padding: 0; min-width: 0; }
+.portal-bar .brand > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.portal-tabs { display: flex; gap: 4px; overflow-x: auto; padding: 0 12px 8px; max-width: 1100px; margin-inline: auto; scrollbar-width: none; }
+.portal-tabs::-webkit-scrollbar { display: none; }
+.portal-tabs a { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 99px; color: var(--text); font-weight: 500; white-space: nowrap; }
+.portal-tabs a:hover { background: var(--surface-2); text-decoration: none; }
+.portal-tabs a.on { background: var(--primary-soft); color: var(--primary); }
+.portal-main { max-width: 1100px; margin-inline: auto; padding: 20px 16px 40px; }
+.req-list { list-style: none; margin: 0; padding: 0; }
+.req-list li { display: flex; align-items: flex-start; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.req-list li:last-child { border-bottom: none; }
+.req-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.req-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.portal-hello { margin-bottom: 16px; }
+.portal-hello h1 { font-size: 1.6rem; }
+
 /* print: payment statement and reports */
 .statement { max-width: 780px; margin: 0 auto; background: #fff; color: #111; padding: 32px 36px; border: 1px solid #ddd; border-radius: 8px; page-break-after: always; }
 .statement h1 { font-size: 1.4rem; } .statement .st-head { display: flex; justify-content: space-between; gap: 20px; border-bottom: 2px solid #111; padding-bottom: 12px; margin-bottom: 18px; }

@@ -3,7 +3,7 @@ use App\Core\Auth;
 ?>
 <div class="toolbar-print no-print">
   <button type="button" class="btn primary" data-print><?= icon('print') ?> <?= e(t('common.print')) ?></button>
-  <a class="btn" href="<?= e(url('payroll?period=' . $rows[0]['period'])) ?>"><?= e(t('common.back')) ?></a>
+  <a class="btn" href="<?= e($backUrl ?? url('payroll?period=' . $rows[0]['period'])) ?>"><?= e(t('common.back')) ?></a>
 </div>
 <?php foreach ($rows as $r) : $h = $hints[(int) $r['id']] ?? ['absent' => 0, 'late' => 0, 'overtime' => 0, 'present' => 0]; ?>
 <article class="statement">

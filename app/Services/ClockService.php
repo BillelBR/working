@@ -52,17 +52,6 @@ final class ClockService
         ];
     }
 
-    private static function allowedHere(string $nets, string $ip): bool
-    {
-        if ($nets === '') {
-            return true;
-        }
-        if ($ip === '127.0.0.1' || $ip === '::1') {
-            return true;                              // the machine that runs the platform
-        }
-        return ip_in_nets($ip, $nets);
-    }
-
     /**
      * @param array{q?:string, lat?:string, lng?:string, selfie?:string} $in
      * @return array{ok:bool, error?:string, name?:string, direction?:string, time?:string, again?:string}
@@ -73,7 +62,7 @@ final class ClockService
         if (!$rules['enabled']) {
             return ['ok' => false, 'error' => 'clock.err_disabled'];
         }
-        if (!self::allowedHere($rules['nets'], $ip)) {
+        if (!net_allows($rules['nets'], $ip)) {
             return ['ok' => false, 'error' => 'clock.err_network'];
         }
         if ($rules['qr'] && !self::qrValid((string) ($in['q'] ?? ''))) {

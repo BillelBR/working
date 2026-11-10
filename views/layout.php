@@ -29,9 +29,11 @@ $admin = [
 ];
 $back = $_SERVER['REQUEST_URI'] ?? '/';
 $backPath = '/' . ltrim(substr(parse_url($back, PHP_URL_PATH) ?: '/', strlen(base_path())), '/') . (isset($_SERVER['QUERY_STRING']) && $_SERVER['QUERY_STRING'] !== '' ? '?' . $_SERVER['QUERY_STRING'] : '');
-$renderNav = static function (array $items) use ($active): void {
+$pendingLeaves = \App\Services\LeaveService::pendingCount();
+$renderNav = static function (array $items) use ($active, $pendingLeaves): void {
     foreach ($items as [$key, $path, $icon, $label]) {
-        echo '<a href="' . e(url($path)) . '" class="' . ($active === $key ? 'active' : '') . '"' . ($active === $key ? ' aria-current="page"' : '') . '>' . icon($icon) . '<span>' . e(t($label)) . '</span></a>';
+        $count = ($key === 'leaves' && $pendingLeaves > 0) ? '<span class="count" title="' . e(t('leaves.pending_title', ['n' => $pendingLeaves])) . '">' . $pendingLeaves . '</span>' : '';
+        echo '<a href="' . e(url($path)) . '" class="' . ($active === $key ? 'active' : '') . '"' . ($active === $key ? ' aria-current="page"' : '') . '>' . icon($icon) . '<span>' . e(t($label)) . '</span>' . $count . '</a>';
     }
 };
 ?><!doctype html>

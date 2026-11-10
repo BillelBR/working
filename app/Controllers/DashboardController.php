@@ -95,7 +95,7 @@ final class DashboardController
         View::render('dashboard/index', [
             'title' => t('nav.dashboard'), 'active' => 'dashboard',
             'stats' => self::stats(), 'recent' => self::recent(), 'week' => self::week(),
-            'alerts' => compact('overdue', 'dueToday', 'unmatched', 'pending', 'offline', 'noShift', 'missing'),
+            'alerts' => compact('overdue', 'dueToday', 'unmatched', 'pending', 'offline', 'noShift', 'missing') + ['leaveRequests' => \App\Services\LeaveService::pendingCount()],
         ]);
     }
 

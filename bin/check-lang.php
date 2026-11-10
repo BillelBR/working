@@ -83,7 +83,8 @@ foreach ($families as $prefix => $items) {
         $used[$prefix . $i] = 'family';
     }
 }
-foreach (['auth.wrong', 'auth.locked', 'payroll.updated', 'payroll.reopened', 'devices.online', 'devices.offline', 'employees.confirm_deactivate', 'employees.confirm_activate', 'employees.activate', 'employees.deactivate', 'payroll.due', 'payroll.overdue', 'payroll.to_pay', 'punches.source_import', 'punches.source_manual', 'clock.done_in', 'clock.done_out'] as $k) {
+foreach (['portal.home', 'portal.attendance', 'portal.leaves', 'portal.payments', 'portal.pin', 'portal.err_credentials', 'portal.err_locked', 'portal.err_disabled', 'portal.err_network',
+    'leaves.err', 'leaves.err_overlap', 'leaves.err_too_old', 'leaves.err_too_long', 'leaves.err_decided', 'leaves.err_note', 'portal.cancel_done', 'leaves.approved', 'leaves.rejected', 'auth.wrong', 'auth.locked', 'payroll.updated', 'payroll.reopened', 'devices.online', 'devices.offline', 'employees.confirm_deactivate', 'employees.confirm_activate', 'employees.activate', 'employees.deactivate', 'payroll.due', 'payroll.overdue', 'payroll.to_pay', 'punches.source_import', 'punches.source_manual', 'clock.done_in', 'clock.done_out'] as $k) {
     $used[$k] = 'dynamic';
 }
 $auditActions = ['auth.login', 'holiday.seed', 'holiday.save', 'holiday.delete', 'settings.save'];   // names written to the activity log, not texts

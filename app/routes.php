@@ -13,6 +13,7 @@ use App\Controllers\IclockController;
 use App\Controllers\InstallController;
 use App\Controllers\LeaveController;
 use App\Controllers\PayrollController;
+use App\Controllers\PortalController;
 use App\Controllers\ReportController;
 use App\Controllers\SettingsController;
 use App\Controllers\ShiftController;
@@ -61,6 +62,7 @@ return static function (Router $r): void {
     // leaves and holidays
     $r->get('/leaves', [LeaveController::class, 'index']);
     $r->post('/leaves/save', [LeaveController::class, 'save']);
+    $r->post('/leaves/decide', [LeaveController::class, 'decide']);
     $r->post('/leaves/delete', [LeaveController::class, 'delete']);
     $r->get('/holidays', [HolidayController::class, 'index']);
     $r->post('/holidays/save', [HolidayController::class, 'save']);
@@ -99,6 +101,21 @@ return static function (Router $r): void {
     $r->get('/account', [SettingsController::class, 'account']);
     $r->post('/account/save', [SettingsController::class, 'saveAccount']);
     $r->get('/audit', [AuditController::class, 'index'], $admin);
+
+    // employee portal: the employee signs in with number + PIN and sees only his own data
+    $me = ['portal' => true];
+    $r->get('/me/login', [PortalController::class, 'loginForm'], $any);
+    $r->post('/me/login', [PortalController::class, 'login'], $any);
+    $r->post('/me/logout', [PortalController::class, 'logout'], $me);
+    $r->get('/me', [PortalController::class, 'home'], $me);
+    $r->get('/me/attendance', [PortalController::class, 'attendance'], $me);
+    $r->get('/me/leaves', [PortalController::class, 'leaves'], $me);
+    $r->post('/me/leaves/request', [PortalController::class, 'requestLeave'], $me);
+    $r->post('/me/leaves/cancel', [PortalController::class, 'cancelLeave'], $me);
+    $r->get('/me/payments', [PortalController::class, 'payments'], $me);
+    $r->get('/me/statement', [PortalController::class, 'statement'], $me);
+    $r->get('/me/pin', [PortalController::class, 'pin'], $me);
+    $r->post('/me/pin', [PortalController::class, 'savePin'], $me);
 
     // terminals that push their punches (ADMS / iClock): no browser, no session, no CSRF
     $dev = ['auth' => false, 'csrf' => false];

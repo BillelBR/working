@@ -51,19 +51,10 @@ final class SettingsController
             $errors[] = t('settings.err_gps_needed');
             $set['clock_geo_enabled'] = '0';
         }
-        $nets = [];
-        foreach (preg_split('/[\s,;]+/', post('clock_allowed_nets')) ?: [] as $n) {
-            if ($n === '') {
-                continue;
-            }
-            [$addr, $bits] = array_pad(explode('/', $n, 2), 2, null);
-            if (filter_var($addr, FILTER_VALIDATE_IP) && ($bits === null || (ctype_digit($bits) && (int) $bits <= (str_contains($addr, ':') ? 128 : 32)))) {
-                $nets[] = $n;
-            } else {
-                $errors[] = t('settings.err_net', ['net' => $n]);
-            }
-        }
-        $set['clock_allowed_nets'] = implode("\n", $nets);
+        $set['clock_allowed_nets'] = self::cleanNets(post('clock_allowed_nets'), $errors);
+        $set['portal_allowed_nets'] = self::cleanNets(post('portal_allowed_nets'), $errors);
+        $set['portal_enabled'] = post('portal_enabled') === '1' ? '1' : '0';
+        $set['annual_leave_days'] = (string) max(0, min(366, (int) post('annual_leave_days', '30')));
         $url = rtrim(post('public_url'), '/');
         if ($url !== '' && !preg_match('#^https?://[A-Za-z0-9.\-:\[\]]+(/[A-Za-z0-9_\-/]*)?$#', $url)) {
             $errors[] = t('settings.err_url');
@@ -82,6 +73,24 @@ final class SettingsController
             flash('ok', t('settings.saved'));
         }
         redirect('settings');
+    }
+
+    /** One network per line (192.168.1.0/24 or one address); bad ones are reported and dropped. */
+    private static function cleanNets(string $raw, array &$errors): string
+    {
+        $nets = [];
+        foreach (preg_split('/[\s,;]+/', $raw) ?: [] as $n) {
+            if ($n === '') {
+                continue;
+            }
+            [$addr, $bits] = array_pad(explode('/', $n, 2), 2, null);
+            if (filter_var($addr, FILTER_VALIDATE_IP) && ($bits === null || (ctype_digit($bits) && (int) $bits <= (str_contains($addr, ':') ? 128 : 32)))) {
+                $nets[] = $n;
+            } else {
+                $errors[] = t('settings.err_net', ['net' => $n]);
+            }
+        }
+        return implode("\n", $nets);
     }
 
     public static function users(): void
