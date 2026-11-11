@@ -21,7 +21,7 @@ final class AuthController
     public static function loginForm(): void
     {
         if (Auth::check()) {
-            redirect('');
+            redirect(Auth::is('guard') ? 'gate' : '');
         }
         View::render('auth/login', ['title' => t('auth.title'), 'next' => self::safePath(qs('next', '/')), 'error' => ''], 'layout_plain');
     }
@@ -35,7 +35,7 @@ final class AuthController
             return;
         }
         Audit::log('auth.login', 'user', Auth::id());
-        redirect(self::safePath(post('next', '/')));
+        redirect(Auth::is('guard') ? 'gate' : self::safePath(post('next', '/')));
     }
 
     public static function logout(): void

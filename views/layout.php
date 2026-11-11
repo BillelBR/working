@@ -21,6 +21,8 @@ $nav = [
 $tools = [
     ['devices', 'devices', 'device', 'nav.devices'],
     ['kiosk', 'kiosk', 'qr', 'nav.kiosk'],
+    ['gate', 'gate', 'door', 'nav.gate'],
+    ['gatelog', 'gate/log', 'camera', 'nav.gatelog'],
 ];
 $admin = [
     ['settings', 'settings', 'settings', 'nav.settings'],

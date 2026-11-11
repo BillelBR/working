@@ -19,7 +19,7 @@
   </tbody>
 </table>
 </div></div>
-<p class="muted" style="margin-top:12px"><?= icon('info') ?> <?= e(t('users.roles_hint')) ?></p>
+<p class="muted" style="margin-top:12px"><?= icon('info') ?> <?= e(t('users.roles_hint')) ?> <?= e(t('users.guard_hint')) ?></p>
 
 <dialog id="dlg-user">
   <form method="post" action="<?= e(url('users/save')) ?>" autocomplete="off">
@@ -29,7 +29,7 @@
       <div class="form-grid">
         <div class="field"><label for="u-name"><?= e(t('auth.username')) ?></label><input class="input" id="u-name" name="username" required maxlength="60" dir="ltr"></div>
         <div class="field"><label for="u-full"><?= e(t('install.admin_name')) ?></label><input class="input" id="u-full" name="full_name" required maxlength="120"></div>
-        <div class="field"><label for="u-role"><?= e(t('users.role')) ?></label><select class="input" id="u-role" name="role"><option value="hr"><?= e(t('role.hr')) ?></option><option value="admin"><?= e(t('role.admin')) ?></option></select></div>
+        <div class="field"><label for="u-role"><?= e(t('users.role')) ?></label><select class="input" id="u-role" name="role"><option value="hr"><?= e(t('role.hr')) ?></option><option value="admin"><?= e(t('role.admin')) ?></option><option value="guard"><?= e(t('role.guard')) ?></option></select></div>
         <div class="field"><label for="u-act"><?= e(t('employees.status')) ?></label><select class="input" id="u-act" name="active"><option value="1"><?= e(t('employees.active')) ?></option><option value="0"><?= e(t('employees.inactive')) ?></option></select></div>
         <div class="field wide"><label for="u-pass"><?= e(t('auth.password')) ?></label><input class="input" id="u-pass" name="password" type="password" minlength="8" autocomplete="new-password"><span class="hint"><?= e(t('users.password_hint')) ?></span></div>
       </div>

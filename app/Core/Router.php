@@ -5,7 +5,7 @@ namespace App\Core;
 
 /**
  * Exact-path router. Every route needs a signed-in user unless it says 'auth' => false.
- * Options: auth (bool), roles (list of roles allowed), csrf (bool, on by default for POST).
+ * Options: auth (bool), roles (list of roles allowed), csrf (bool, on by default for POST), guard (bool: the entrance guard may open it).
  */
 final class Router
 {
@@ -13,12 +13,12 @@ final class Router
 
     public function get(string $path, array $handler, array $opts = []): void
     {
-        $this->routes['GET'][$path] = [$handler, $opts + ['auth' => true, 'roles' => null, 'csrf' => false, 'portal' => false]];
+        $this->routes['GET'][$path] = [$handler, $opts + ['auth' => true, 'roles' => null, 'csrf' => false, 'portal' => false, 'guard' => false]];
     }
 
     public function post(string $path, array $handler, array $opts = []): void
     {
-        $this->routes['POST'][$path] = [$handler, $opts + ['auth' => true, 'roles' => null, 'csrf' => true, 'portal' => false]];
+        $this->routes['POST'][$path] = [$handler, $opts + ['auth' => true, 'roles' => null, 'csrf' => true, 'portal' => false, 'guard' => false]];
     }
 
     public function dispatch(string $method, string $path): void
@@ -41,6 +41,12 @@ final class Router
             if (!Auth::check()) {
                 $next = $method === 'GET' ? '?next=' . rawurlencode($path . (empty($_SERVER['QUERY_STRING']) ? '' : '?' . $_SERVER['QUERY_STRING'])) : '';
                 redirect('login' . $next);
+            }
+            if (Auth::is('guard') && !$o['guard']) {            // the guard only ever sees the entrance page
+                if ($method === 'GET' && !str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')) {
+                    redirect('gate');
+                }
+                $this->fail(403);
             }
             if ($o['roles'] !== null && !Auth::is(...$o['roles'])) {
                 $this->fail(403);

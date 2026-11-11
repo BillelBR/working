@@ -8,6 +8,7 @@ use App\Controllers\ClockController;
 use App\Controllers\DashboardController;
 use App\Controllers\DeviceController;
 use App\Controllers\EmployeeController;
+use App\Controllers\GateController;
 use App\Controllers\HolidayController;
 use App\Controllers\IclockController;
 use App\Controllers\InstallController;
@@ -28,7 +29,7 @@ return static function (Router $r): void {
     $r->post('/install', [InstallController::class, 'run'], $any);
     $r->get('/login', [AuthController::class, 'loginForm'], $any);
     $r->post('/login', [AuthController::class, 'login'], $any);
-    $r->post('/logout', [AuthController::class, 'logout']);
+    $r->post('/logout', [AuthController::class, 'logout'], ['guard' => true]);
     $r->get('/lang', [AuthController::class, 'lang'], $any);
 
     // dashboard
@@ -43,6 +44,18 @@ return static function (Router $r): void {
     $r->post('/employees/pin', [EmployeeController::class, 'pin']);
     $r->post('/employees/status', [EmployeeController::class, 'status']);
     $r->post('/employees/department', [EmployeeController::class, 'department']);
+
+    // entrance camera: the guard's page, enrolment of faces and hands, QR badges
+    $gate = ['guard' => true, 'roles' => ['admin', 'hr', 'guard']];
+    $r->get('/gate', [GateController::class, 'page'], $gate);
+    $r->post('/gate/punch', [GateController::class, 'punch'], $gate);
+    $r->get('/gate/log', [GateController::class, 'log'], ['roles' => ['admin', 'hr']]);
+    $r->get('/gate/photo', [GateController::class, 'photo'], ['roles' => ['admin', 'hr']]);
+    $r->get('/employees/biometrics', [GateController::class, 'enrollPage'], ['roles' => ['admin', 'hr']]);
+    $r->post('/employees/biometrics/save', [GateController::class, 'enrollSave'], ['roles' => ['admin', 'hr']]);
+    $r->post('/employees/biometrics/delete', [GateController::class, 'enrollDelete'], ['roles' => ['admin', 'hr']]);
+    $r->get('/employees/badges', [GateController::class, 'badges'], ['roles' => ['admin', 'hr']]);
+    $r->post('/employees/badge/reissue', [GateController::class, 'reissue'], ['roles' => ['admin', 'hr']]);
 
     // shifts
     $r->get('/shifts', [ShiftController::class, 'index']);

@@ -22,6 +22,7 @@ Each company installs **its own copy on a computer of its own** (XAMPP on Window
 6. [How the daily result is calculated](#6-how-the-daily-result-is-calculated)
 7. [Connecting attendance devices](#7-connecting-attendance-devices)
 8. [The web clock page](#8-the-web-clock-page)
+   * [8b. The entrance camera (guard's page)](#8b-the-entrance-camera-guards-page)
 9. [Shifts, schedules, holidays, leaves](#9-shifts-schedules-holidays-leaves)
 10. [Employee portal and leave requests](#10-employee-portal-and-leave-requests)
 11. [Salary payment tracking](#11-salary-payment-tracking)
@@ -306,6 +307,39 @@ The punch is stored with method `web` and, in its details, the address, the GPS 
 
 ---
 
+## 8b. The entrance camera (guard's page)
+
+Address `/gate`. A camera plugged into the guard's computer watches the door. An employee shows **a QR badge, a face or a hand**; the page works out which one it is, asks the server who it is, shows the answer and **says it aloud** (Arabic, French or English, the language chosen on the page).
+
+**Set-up (once)**
+
+1. *Users*: create an account with the role **Entrance guard**. This role opens `/gate` and nothing else: every other address sends it back to the gate, and every other action is refused (403).
+2. *Settings > Entrance camera*: choose the methods (QR badge and face are on by default, hand is off), sound, and whether a photo of every try is kept.
+3. *Employees > an employee > Face, hand and QR badge*: tick the consent box, press *Start the camera*, then *Record the face* (five samples, turning the head a little between them). Print the badge there, or all badges at once from the same page of any employee (`/employees/badges`).
+4. At the door: sign in as the guard, open `/gate`, press **Start** once (the browser then allows camera and sound), and leave the page open. *Full screen* is the button at the top. The camera is chosen with the list at the top when the computer has several.
+
+**What happens at the door**
+
+* The camera does almost nothing while nobody is there: it compares small grey copies of the picture every 0.14 s. When about 1 % of the picture changes, the page **wakes up** (the frame turns green) and looks for a QR code, a hand or a face for ten seconds after the last sign of life, then goes back to waiting.
+* **QR badge**: the card holds `WKB1.<number>.<version>.<12 characters>`, where the last part is `HMAC-SHA256(secret, id + version)`. A QR code that is not a badge is ignored (the page only says it is not a badge). *New badge* on the enrolment page raises the version: every printed badge of that employee stops working at once (lost card).
+* **Face**: the browser finds the face (TinyFaceDetector), turns it into 128 numbers (face-api / TensorFlow.js, offline) and sends **the numbers, not the picture**. It only accepts a face that is big enough, steady for two looks and **looking straight at the camera**, and sends the average of three looks. The server compares with the stored templates (Euclidean distance, the closest of each person's samples). It names the person only if the distance is below *Face strictness* (default 0.50) **and** the next person is at least 0.04 farther: two look-alikes give "not recognised", never a guess. A new face is refused at enrolment when it already belongs to somebody else (the message names that person).
+* **Hand** (off by default): MediaPipe finds the 21 points of the hand; the page keeps 8 steady looks at an open hand facing the camera and sends 24 finger proportions (each bone divided by the length wrist to middle-finger base, so the distance to the camera does not matter). **This is not reliable enough to identify people** (measured, see the limits below), so it is off by default and not recommended.
+* The camera chooses between hand and face by itself: a big open hand wins, otherwise a face. A QR code wins over both.
+* The server then does what the web clock does: in/out follows the last punch (or the **Auto / Entry / Exit** switch of the page), a second punch within *dedupe_minutes* answers "already recorded" (and writes no punch). The punch gets the method `face`, `palm` or `card` (badge), the device *Entrance camera* (created automatically) and, in its details, the distance and the photo.
+* **Voice**: recorded sentences in `public/assets/audio/<ar|fr|en>/` (`ok_in`, `ok_out`, `unknown`, `duplicate`, `inactive`, `refused`, `test`): *"Thank you, welcome"*, *"Thank you, goodbye"*, *"You were not recognized, please try again"*, *"Already recorded"*… They are ordinary MP3 files: **replace them with your own recordings** (same names) if you prefer your voice. They need no voice installed on the computer. If a file is missing the page falls back to a voice of the browser for that language, and always plays a short tone first. The speaker button at the top tests the sound.
+* Every try is written to *Entrance log* (recognised or not, with the distance and the photo). Photos of tries that did not make a punch are deleted after 30 days.
+
+**Limits to know**
+
+* A face template is as good as the camera and the light: a backlit door or a dirty lens gives "not recognised". Re-enrol with the real camera at the real door, not with another one.
+* There is **no liveness check**: a photo of a face held up to the camera can be accepted by a face system of this kind. The guard is standing there and every try keeps its photo; that is the protection, not the software.
+* **Hand recognition is experimental and not recommended.** It compares only the proportions of the fingers seen by an ordinary camera. Measured on photos of 12 different hands (3 of them open and facing the camera) with MediaPipe: the 24 proportions of the SAME hand change by 6 to 12 % on average between two looks (small turns, scale and light changes), while two DIFFERENT hands differ by 5 % to 29 %. The two ranges overlap, so no threshold both accepts the right hand and refuses the others. The default limit (3.5 %) therefore refuses most real attempts rather than naming a wrong person, but it is not a security measure. The enrolment, the matching and the automatic choice between hand and face work (tested), the accuracy does not. Use the badge or the face.
+* The camera works on the guard's computer itself (`http://localhost:8080`) or on a page opened with https. From another computer over plain http the browser refuses the camera.
+* Face and hand templates are biometric personal data. The page asks for a consent tick, stores numbers only (never the picture used), and **Delete the templates** removes them. Check what the law of your country asks before using it.
+* The models and the libraries are inside the project (about 25 MB, see section 22): nothing is downloaded and no picture leaves the computer.
+
+---
+
 ## 9. Shifts, schedules, holidays, leaves
 
 * **Shift**: name, start, end (an end earlier than the start means it ends the next day), fixed break, grace for arrival and for departure, working days (Sunday = 0 ... Saturday = 6; default Sunday-Thursday), overtime on/off and threshold, colour. A shift used by employees can be deactivated but not deleted.
@@ -404,7 +438,7 @@ This is **tracking, not payroll**: no tax, no social-security calculation, no le
 | Delete a punch, remove a device, reopen a paid line | yes | no |
 | Recalculate replacing days edited by hand | yes | no |
 
-The last active administrator cannot be deactivated or demoted. **Employees** are not users of the back office: they use the clock page and their own portal (`/me`), which only ever shows their own data.
+A third role, **Entrance guard**, opens only `/gate` (the entrance camera page) and can sign out: every other address redirects it to the gate and every other action answers 403. The last active administrator cannot be deactivated or demoted. **Employees** are not users of the back office: they use the clock page and their own portal (`/me`), which only ever shows their own data.
 
 ---
 
@@ -433,6 +467,11 @@ Stored in the `settings` table (key / value). Changed in *Settings*; the default
 | `portal_allowed_nets` | empty | Networks allowed for the portal, one per line; empty = everywhere |
 | `annual_leave_days` | 30 | Yearly allowance of annual leave, in calendar days |
 | `auto_approve_devices` | 1 | Approve terminals of the local network by themselves |
+| `gate_enabled`, `gate_qr`, `gate_face` | 1, 1, 1 | Entrance camera page; QR badge; face recognition |
+| `gate_hand` | 0 | Hand recognition (experimental, not recommended) |
+| `gate_speak`, `gate_photo` | 1, 1 | Say the result aloud; keep the photo of every try |
+| `gate_face_distance` | 0.50 | Largest face distance still accepted (0.30 strict, 0.60 permissive) |
+| `gate_hand_distance` | 0.035 | Same for the hand (not shown in Settings) |
 | `last_recalc` | 0 | Internal: throttles the automatic recalculation |
 | `schema_version` | 1 | Internal |
 
@@ -449,6 +488,7 @@ Stored in the `settings` table (key / value). Changed in *Settings*; the default
 | `departments`, `shifts`, `employees` | The people and their time rules; `employees.code` is the device user number and is unique |
 | `employee_schedule` | Per-date exception: another shift, or `NULL` = day off |
 | `holidays`, `leaves` | Public holidays; leaves with type, period, status (`pending` / `approved` / `rejected`), who decided and when, the reason of a refusal, and whether the employee asked for it (`requested_by_employee`). Only `approved` rows affect attendance |
+| `biometrics`, `gate_log` | Face / hand templates (numbers only: 128 for a face, 24 proportions for a hand, deleted with the employee's consent withdrawal or with the employee); every try at the entrance camera with its result, distance and photo |
 | `devices`, `device_users` | Terminals (serial unique, approval, last seen, stamp) and the people each one reported |
 | `punches` | **Raw facts**: employee (or `NULL`), device user number, time, device (`0` = web / manual / file), direction, method, JSON details, who created it. Unique key `(device_id, device_user_id, punched_at)` makes every import idempotent |
 | `attendance_days` | **Derived**: one row per employee and day: status, first in, last out, punch count, scheduled / worked / late / early / overtime minutes, anomaly flags, `manual`, note. Primary key `(employee_id, work_date)` |
@@ -534,6 +574,7 @@ The platform does the periodic work itself whenever someone opens the dashboard 
 php tests\calc_test.php        50 checks: every attendance rule (no database)
 php tests\parse_test.php       34 checks: terminal lines, import files, networks, GPS distance
 php tests\leave_test.php       11 checks: leave day counting and the split of a leave across two years
+php tests\gate_test.php         23 checks: who the entrance camera names (faces, hands, look-alikes, strangers, what a browser may send)
 php bin\check-lang.php         the three languages have the same keys and placeholders, and every key used in the code exists
 bash tests/adms_test.sh        23 checks: a simulated terminal talks to a running copy of the platform
 ```
@@ -541,6 +582,8 @@ bash tests/adms_test.sh        23 checks: a simulated terminal talks to a runnin
 `adms_test.sh` needs a running copy (for example `php -S 127.0.0.1:8099 -t public public\index.php`) and a demo installation: `bash tests/adms_test.sh http://127.0.0.1:8099 <database>`.
 
 Beyond these, the platform was exercised in a real browser (Chrome, Playwright) on a throw-away database: the setup wizard with its error cases, every page in three languages, roles and 403s, the clock rules (QR, GPS, selfie, lockouts), file import, leaves, holidays, manual punches, day edits, salary payment and statements, CSV export, CSRF, the activity log, Apache under a sub-folder, and no horizontal overflow on a 390 px phone for any page in any language. The employee portal got its own run (85 checks): sign-in and lockout, requesting / withdrawing / approving / rejecting leave and its effect on attendance, balance across two years, "cannot touch somebody else's statement or request", PIN change, switching the portal off, network limit, audit entries, and the three languages on a phone. The upgrade of an older database (`Migrator`) was tested by downgrading a database and loading a page, twice. Those browser scripts are not part of the repository.
+
+The entrance camera was tested in Chrome with a **fake webcam** (Chrome plays a video file as the camera): photos of three people were enrolled through the real enrolment page (5 samples each, refusal without the consent tick, refusal of a face already enrolled under another name), then the guard's page was left running on a looped video showing people arriving: a new photo of each person (recognised), a stranger (not recognised), a printed-badge QR code (recorded), a QR code that is not a badge (ignored), the same person twice ("already recorded"). Checked: the page wakes up on movement, the right rows in the log and the right punches (method `face` / `card`), the right recorded sentence in Arabic and in English, the guard's limits (403 / redirect on every other page, 419 without the token), the upgrade of an older database, the layout on a tablet, a phone, in dark mode and in Arabic. On 37 photos of 13 people (celebrity photos at different ages and lights, a much harder case than one camera at one door) the face distances were: same person 0.24 to 0.57, two different people at least 0.68, so the default limit 0.50 accepted no wrong person in 597 different-person pairs. What could **not** be checked: the spoken sentences were never listened to (only that the right file is played), a real webcam in a real doorway, and hand recognition on many real hands.
 
 ---
 
@@ -594,5 +637,6 @@ Beyond these, the platform was exercised in a real browser (Chrome, Playwright) 
 ## 22. Third-party code
 
 * **qrcode-generator** by Kazuhiko Arase, MIT licence, in `public/assets/vendor/qrcode.js`. See [THIRD_PARTY.md](THIRD_PARTY.md).
+* **jsQR** (Apache-2.0), **face-api / TensorFlow.js with three small models** (MIT / Apache-2.0) and **MediaPipe Tasks Vision with its hand model** (Apache-2.0) for the entrance camera, about 25 MB under `public/assets/vendor/`. The spoken sentences in `public/assets/audio/` were generated with neural text-to-speech voices (Algerian Arabic, French, English) from an online service; replace them with your own recordings if you want your own voice or need to be sure about the licence of the sound files.
 
 Everything else is written for this project. No licence has been chosen for the project's own code yet.

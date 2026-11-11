@@ -35,6 +35,8 @@
       <input class="input num" name="pin" inputmode="numeric" pattern="\d{4,8}" maxlength="8" placeholder="<?= e(t('employees.pin_new')) ?>" autocomplete="new-password" style="flex:1;min-width:140px" required dir="ltr">
       <button class="btn" type="submit"><?= icon('key') ?> <?= e(t('employees.pin_set_btn')) ?></button>
     </form>
+    <a class="btn" href="<?= e(url('employees/biometrics?id=' . (int) $e['id'])) ?>"><?= icon('face') ?> <?= e(t('gate.emp_manage')) ?></a>
+    <p class="muted" style="margin:0"><small><?= icon('info') ?> <?= e(t('gate.emp_hint')) ?></small></p>
     <form method="post" action="<?= e(url('employees/status')) ?>" data-confirm="<?= e(t($e['status'] === 'active' ? 'employees.confirm_deactivate' : 'employees.confirm_activate')) ?>">
       <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $e['id'] ?>">
       <button class="btn <?= $e['status'] === 'active' ? 'danger' : '' ?>" type="submit"><?= e(t($e['status'] === 'active' ? 'employees.deactivate' : 'employees.activate')) ?></button>

@@ -62,7 +62,7 @@ foreach ($it as $f) {
         $used[$k] = $p;
     }
     // keys inside arrays that are passed to t() later ('common.all' => ..., 'status.present')
-    preg_match_all("/'((?:nav|common|status|payroll|employees|punches|holiday|clock|install|import|auth|error|devices|settings|shifts|attendance|leaves|holidays|alerts|reports|dashboard|kiosk|users|account|audit)\\.[a-z_0-9.]+)'/", $src, $m2);
+    preg_match_all("/'((?:gate|nav|common|status|payroll|employees|punches|holiday|clock|install|import|auth|error|devices|settings|shifts|attendance|leaves|holidays|alerts|reports|dashboard|kiosk|users|account|audit)\\.[a-z_0-9.]+)'/", $src, $m2);
     foreach ($m2[1] as $k) {
         $used[$k] ??= $p;
     }
@@ -70,12 +70,15 @@ foreach ($it as $f) {
 $families = [
     'weekday.' => range(0, 6), 'status.' => ['present', 'absent', 'leave', 'holiday', 'off', 'incomplete', 'pending', 'late'],
     'anomaly.' => ['missing_punch', 'odd_punches', 'off_day_work', 'holiday_work', 'punch_on_leave', 'very_long_day'],
-    'method.' => ['finger', 'face', 'palm', 'card', 'pin', 'web', 'manual', 'import', 'other'], 'role.' => ['admin', 'hr'],
+    'method.' => ['finger', 'face', 'palm', 'card', 'pin', 'web', 'manual', 'import', 'other'], 'role.' => ['admin', 'hr', 'guard'],
     'leave.type.' => ['annual', 'sick', 'unpaid', 'maternity', 'other'], 'payroll.method.' => ['cash', 'bank', 'ccp', 'other'],
     'devices.proto.' => ['adms', 'zk', 'csv', 'other'],
     'clock.err_' => ['disabled', 'network', 'qr', 'geo_missing', 'geo', 'selfie', 'locked', 'credentials', 'recent'],
     'install.err_' => ['done', 'dbname', 'company', 'user', 'password', 'match', 'connect', 'exists', 'failed'],
     'import.err_' => ['upload', 'empty', 'columns', 'nothing'], 'error.' => [403, 404, 419, 500],
+    'gate.s_' => ['disabled', 'refused', 'net', 'wait', 'idle', 'scanning', 'show_hand', 'face_far', 'loading', 'models_fail', 'cam_denied', 'cam_none', 'cam_busy', 'cam_insecure', 'no_voice', 'start', 'start_hint', 'test_voice', 'voice_test',
+        'mode_auto', 'mode_in', 'mode_out', 'camera', 'fullscreen', 'recent', 'nobody', 'qr', 'face', 'hand', 'in', 'out', 'sound', 'session_end'],
+    'gate.say_' => ['ok_in', 'ok_out', 'unknown', 'duplicate', 'inactive', 'disabled', 'refused'], 'gate.r_' => ['ok', 'unknown', 'duplicate', 'inactive'], 'gate.side_' => ['left', 'right'],
     'holiday.' => ['new_year', 'yennayer', 'labour', 'independence', 'revolution'],
 ];
 foreach ($families as $prefix => $items) {
@@ -93,7 +96,7 @@ foreach ($used as $k => $where) {
         continue;
     }
     if (str_ends_with($k, '.') || !isset($texts['en'][$k])) {
-        if (!str_ends_with($k, '.')) {
+        if (!str_ends_with($k, '.') && !isset($families[$k])) {
             echo "key '$k' is used (" . basename(dirname($where)) . '/' . basename($where) . ") but missing in en.php\n";
             $bad++;
         }

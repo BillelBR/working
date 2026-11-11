@@ -13,7 +13,7 @@ use App\Core\Settings;
  */
 final class Migrator
 {
-    public const LATEST = 2;
+    public const LATEST = 3;
 
     public static function run(): void
     {
@@ -41,6 +41,38 @@ final class Migrator
     private static function hasIndex(string $table, string $index): bool
     {
         return (int) Db::val('SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?', [$table, $index]) > 0;
+    }
+
+    /** 3: entrance camera: guard role, QR badge version, face/hand templates, gate log. */
+    private static function step3(): void
+    {
+        Db::pdo()->exec("ALTER TABLE users MODIFY role ENUM('admin','hr','guard') NOT NULL DEFAULT 'hr'");
+        if (!self::hasColumn('employees', 'badge_ver')) {
+            Db::pdo()->exec('ALTER TABLE employees ADD COLUMN badge_ver INT UNSIGNED NOT NULL DEFAULT 1 AFTER pin_hash');
+        }
+        Db::pdo()->exec("CREATE TABLE IF NOT EXISTS biometrics (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  employee_id INT UNSIGNED NOT NULL,
+  kind ENUM('face','hand') NOT NULL,
+  side VARCHAR(5) NULL,
+  vec TEXT NOT NULL,
+  created_by INT UNSIGNED NULL,
+  created_at DATETIME NOT NULL,
+  KEY ix_bio_emp (employee_id, kind),
+  CONSTRAINT fk_bio_emp FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        Db::pdo()->exec("CREATE TABLE IF NOT EXISTS gate_log (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  at DATETIME NOT NULL,
+  method VARCHAR(10) NOT NULL,
+  result VARCHAR(12) NOT NULL,
+  employee_id INT UNSIGNED NULL,
+  score DECIMAL(6,4) NULL,
+  photo VARCHAR(80) NULL,
+  user_id INT UNSIGNED NULL,
+  KEY ix_gate_time (at),
+  KEY ix_gate_emp (employee_id, at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     }
 
     /** 2: leave requests from the employee portal. */

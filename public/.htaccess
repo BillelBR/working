@@ -1,4 +1,8 @@
 Options -Indexes
+<IfModule mod_mime.c>
+  AddType application/wasm .wasm
+  AddType application/octet-stream .task
+</IfModule>
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteCond %{REQUEST_FILENAME} -f [OR]

@@ -134,7 +134,7 @@ final class ClockService
     }
 
     /** @return ?string raw JPEG bytes */
-    private static function decodeSelfie(string $dataUrl): ?string
+    public static function decodeSelfie(string $dataUrl): ?string
     {
         if (!preg_match('#^data:image/jpeg;base64,([A-Za-z0-9+/=]+)$#', $dataUrl, $m)) {
             return null;
@@ -146,7 +146,7 @@ final class ClockService
         return $bin;
     }
 
-    private static function saveSelfie(string $bin, int $employeeId, int $ts): string
+    public static function saveSelfie(string $bin, int $employeeId, int $ts): string
     {
         $dir = ROOT . '/storage/selfies/' . date('Y-m', $ts);
         if (!is_dir($dir)) {

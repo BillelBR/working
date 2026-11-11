@@ -51,6 +51,20 @@ $b = static fn (string $k): string => chk(($s[$k] ?? '0') === '1');
   </section>
 
   <section class="card card-pad stack">
+    <h2><?= icon('door') ?> <?= e(t('settings.s_gate')) ?></h2>
+    <p class="muted" style="margin:0"><?= e(t('settings.gate_intro')) ?></p>
+    <div class="form-grid">
+      <div class="field wide"><label class="check"><input type="checkbox" name="gate_enabled" value="1"<?= $b('gate_enabled') ?>> <?= e(t('settings.gate_enabled')) ?></label></div>
+      <div class="field wide"><label class="check"><input type="checkbox" name="gate_qr" value="1"<?= $b('gate_qr') ?>> <?= e(t('settings.gate_qr')) ?></label></div>
+      <div class="field wide"><label class="check"><input type="checkbox" name="gate_face" value="1"<?= $b('gate_face') ?>> <?= e(t('settings.gate_face')) ?></label></div>
+      <div class="field wide"><label class="check"><input type="checkbox" name="gate_hand" value="1"<?= $b('gate_hand') ?>> <?= e(t('settings.gate_hand')) ?></label><span class="hint"><?= e(t('settings.gate_hand_hint')) ?></span></div>
+      <div class="field wide"><label class="check"><input type="checkbox" name="gate_speak" value="1"<?= $b('gate_speak') ?>> <?= e(t('settings.gate_speak')) ?></label></div>
+      <div class="field wide"><label class="check"><input type="checkbox" name="gate_photo" value="1"<?= $b('gate_photo') ?>> <?= e(t('settings.gate_photo')) ?></label><span class="hint"><?= e(t('settings.gate_photo_hint')) ?></span></div>
+      <div class="field"><label for="gfd"><?= e(t('settings.gate_face_distance')) ?></label><input class="input num" id="gfd" name="gate_face_distance" type="number" min="0.30" max="0.60" step="0.01" value="<?= e($s['gate_face_distance']) ?>" dir="ltr"><span class="hint"><?= e(t('settings.gate_face_distance_hint')) ?></span></div>
+    </div>
+  </section>
+
+  <section class="card card-pad stack">
     <h2><?= icon('user') ?> <?= e(t('settings.s_portal')) ?></h2>
     <p class="muted" style="margin:0"><?= e(t('settings.portal_intro')) ?></p>
     <div class="form-grid">

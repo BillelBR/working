@@ -1,0 +1,159 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Audit;
+use App\Core\Auth;
+use App\Core\Db;
+use App\Core\I18n;
+use App\Core\Settings;
+use App\Core\View;
+use App\Services\GateService;
+
+/** The entrance page used by the guard, the enrolment of faces and hands, and the printable QR badges. */
+final class GateController
+{
+    /** Speech codes for the browser: it picks an installed voice that matches. */
+    private const SPEECH = ['ar' => 'ar-SA', 'fr' => 'fr-FR', 'en' => 'en-US'];
+
+    private static function strings(): array
+    {
+        $keys = ['disabled', 'refused', 'net', 'wait', 'idle', 'scanning', 'show_hand', 'face_far',
+            'loading', 'models_fail', 'cam_denied', 'cam_none', 'cam_busy', 'cam_insecure', 'no_voice', 'start', 'start_hint', 'test_voice', 'voice_test',
+            'mode_auto', 'mode_in', 'mode_out', 'camera', 'fullscreen', 'recent', 'nobody', 'qr', 'face', 'hand', 'in', 'out', 'sound', 'session_end'];
+        $out = [];
+        foreach ($keys as $k) {
+            $out[$k] = t('gate.s_' . $k);
+        }
+        return $out;
+    }
+
+    public static function page(): void
+    {
+        $recent = Db::all(
+            'SELECT p.punched_at, p.method, p.direction, e.first_name, e.last_name FROM punches p JOIN employees e ON e.id = p.employee_id
+              WHERE p.device_id = ? ORDER BY p.id DESC LIMIT 6',
+            [GateService::deviceId()]
+        );
+        View::render('gate/index', [
+            'title' => t('gate.title'), 'company' => Settings::get('company_name'), 'strings' => self::strings(),
+            'lang' => I18n::lang(), 'speech' => self::SPEECH[I18n::lang()] ?? 'en-US', 'recent' => $recent,
+            'cfg' => [
+                'qr' => GateService::enabled('qr'), 'face' => GateService::enabled('face'), 'hand' => GateService::enabled('hand'),
+                'speak' => Settings::bool('gate_speak'), 'photo' => Settings::bool('gate_photo'), 'enabled' => Settings::bool('gate_enabled'),
+            ],
+            'canManage' => Auth::is('admin', 'hr'), 'isGuard' => Auth::is('guard'),
+        ], 'layout_gate');
+    }
+
+    public static function punch(): void
+    {
+        $method = post('method');
+        $in = ['code' => (string) ($_POST['code'] ?? ''), 'side' => post('side')];
+        $vec = json_decode((string) ($_POST['vec'] ?? ''), true);
+        $in['vec'] = is_array($vec) ? $vec : null;
+        $res = GateService::process($method, $in, post('mode', 'auto'), (string) ($_POST['photo'] ?? ''), Auth::id());
+        $vars = ['name' => $res['name'] ?? '', 'first' => $res['first'] ?? '', 'time' => $res['again'] ?? ($res['time'] ?? '')];
+        $key = $res['ok'] ? ($res['direction'] === 'in' ? 'ok_in' : 'ok_out') : $res['status'];
+        json_out($res + ['message' => t('gate.say_' . $key, $vars), 'sound' => $key], $res['ok'] || in_array($res['status'], ['unknown', 'duplicate', 'inactive'], true) ? 200 : 422);
+    }
+
+    // ---- enrolment ------------------------------------------------------------------------------
+
+    public static function enrollPage(): void
+    {
+        $id = (int) qs('id');
+        $e = Db::one('SELECT id, code, first_name, last_name, status, badge_ver FROM employees WHERE id = ?', [$id]);
+        if (!$e) {
+            redirect('employees');
+        }
+        $count = static fn (string $k): int => (int) Db::val('SELECT COUNT(*) FROM biometrics WHERE employee_id = ? AND kind = ?', [$id, $k]);
+        View::render('gate/enroll', [
+            'title' => t('gate.enroll_title'), 'active' => 'employees', 'e' => $e, 'payload' => GateService::badgePayload($e), 'faces' => $count('face'), 'hands' => $count('hand'),
+            'handSide' => (string) Db::val("SELECT side FROM biometrics WHERE employee_id = ? AND kind = 'hand' LIMIT 1", [$id]),
+            'strings' => self::strings(), 'handOn' => Settings::bool('gate_hand'),
+        ]);
+    }
+
+    public static function enrollSave(): void
+    {
+        $id = (int) post('employee_id');
+        if (post('consent') !== '1') {
+            json_out(['ok' => false, 'message' => t('gate.err_consent')], 422);
+        }
+        $vectors = json_decode((string) ($_POST['vectors'] ?? ''), true);
+        $res = GateService::enroll($id, post('kind'), is_array($vectors) ? $vectors : [], post('side'), Auth::id());
+        if (!$res['ok']) {
+            json_out(['ok' => false, 'message' => t($res['error'], ['name' => $res['other'] ?? ''])], 422);
+        }
+        Audit::log('biometric.enroll', 'employee', $id, ['kind' => post('kind'), 'samples' => $res['saved']]);
+        json_out(['ok' => true, 'saved' => $res['saved'], 'message' => t('gate.enrolled', ['n' => $res['saved']])]);
+    }
+
+    public static function enrollDelete(): void
+    {
+        $id = (int) post('employee_id');
+        $kind = post('kind');
+        if (in_array($kind, ['face', 'hand', 'all'], true) && $id > 0) {
+            Db::exec('DELETE FROM biometrics WHERE employee_id = ?' . ($kind === 'all' ? '' : ' AND kind = ?'), $kind === 'all' ? [$id] : [$id, $kind]);
+            Audit::log('biometric.delete', 'employee', $id, ['kind' => $kind]);
+            flash('ok', t('gate.deleted'));
+        }
+        redirect('employees/biometrics?id=' . $id);
+    }
+
+    // ---- badges ---------------------------------------------------------------------------------
+
+    public static function badges(): void
+    {
+        $id = (int) qs('id');
+        $rows = Db::all(
+            "SELECT e.id, e.code, e.first_name, e.last_name, e.position, e.badge_ver, d.name AS dept FROM employees e LEFT JOIN departments d ON d.id = e.department_id
+              WHERE e.status = 'active'" . ($id ? ' AND e.id = ' . $id : '') . ' ORDER BY e.first_name, e.last_name LIMIT 300'
+        );
+        foreach ($rows as &$r) {
+            $r['payload'] = GateService::badgePayload($r);
+        }
+        unset($r);
+        View::render('gate/badges', ['title' => t('gate.badges_title'), 'rows' => $rows, 'company' => Settings::get('company_name'), 'one' => $id > 0, 'printPage' => true], 'layout_plain');
+    }
+
+    public static function reissue(): void
+    {
+        $id = (int) post('id');
+        if ($id > 0 && Db::exec('UPDATE employees SET badge_ver = badge_ver + 1 WHERE id = ?', [$id])) {
+            Audit::log('badge.reissue', 'employee', $id);
+            flash('ok', t('gate.reissued'));
+        }
+        redirect('employees/biometrics?id=' . $id);
+    }
+
+    // ---- log ------------------------------------------------------------------------------------
+
+    public static function log(): void
+    {
+        $f = qs('r');
+        $rows = Db::all(
+            'SELECT g.*, e.first_name, e.last_name FROM gate_log g LEFT JOIN employees e ON e.id = g.employee_id'
+            . (in_array($f, ['ok', 'unknown', 'duplicate', 'inactive'], true) ? ' WHERE g.result = ' . Db::pdo()->quote($f) : '') . ' ORDER BY g.id DESC LIMIT 200'
+        );
+        View::render('gate/log', ['title' => t('gate.log_title'), 'active' => 'gatelog', 'rows' => $rows, 'f' => $f]);
+    }
+
+    public static function photo(): void
+    {
+        $r = Db::one('SELECT photo FROM gate_log WHERE id = ?', [(int) qs('id')]);
+        $rel = (string) ($r['photo'] ?? '');
+        $file = ROOT . '/storage/selfies/' . $rel;
+        if (!preg_match('#^\d{4}-\d{2}/[A-Za-z0-9._-]+\.jpg$#', $rel) || !is_file($file)) {
+            http_response_code(404);
+            exit;
+        }
+        header('Content-Type: image/jpeg');
+        header('Cache-Control: private, max-age=3600');
+        header('Content-Length: ' . filesize($file));
+        readfile($file);
+        exit;
+    }
+}

@@ -35,7 +35,7 @@ final class SettingsController
         $set['dedupe_minutes'] = (string) max(0, min(60, (int) post('dedupe_minutes')));
         $set['window_before'] = (string) max(0, min(720, (int) post('window_before')));
         $set['window_after'] = (string) max(0, min(1080, (int) post('window_after')));
-        foreach (['clock_enabled', 'clock_require_qr', 'clock_require_selfie', 'clock_geo_enabled', 'auto_approve_devices'] as $k) {
+        foreach (['clock_enabled', 'clock_require_qr', 'clock_require_selfie', 'clock_geo_enabled', 'auto_approve_devices', 'gate_enabled', 'gate_qr', 'gate_face', 'gate_hand', 'gate_speak', 'gate_photo'] as $k) {
             $set[$k] = post($k) === '1' ? '1' : '0';
         }
         foreach (['clock_lat' => 90, 'clock_lng' => 180] as $k => $max) {
@@ -46,6 +46,8 @@ final class SettingsController
             }
             $set[$k] = $v;
         }
+        $fd = str_replace(',', '.', post('gate_face_distance', '0.50'));
+        $set['gate_face_distance'] = is_numeric($fd) ? (string) max(0.30, min(0.60, (float) $fd)) : '0.50';
         $set['clock_radius'] = (string) max(20, min(5000, (int) post('clock_radius', '150')));
         if ($set['clock_geo_enabled'] === '1' && ($set['clock_lat'] === '' || $set['clock_lng'] === '')) {
             $errors[] = t('settings.err_gps_needed');
@@ -103,7 +105,7 @@ final class SettingsController
         $id = (int) post('id');
         $username = post('username');
         $full = mb_substr(post('full_name'), 0, 120);
-        $role = post('role') === 'admin' ? 'admin' : 'hr';
+        $role = in_array(post('role'), ['admin', 'guard'], true) ? post('role') : 'hr';
         $active = post('active', '1') === '0' ? 0 : 1;
         $pass = (string) ($_POST['password'] ?? '');
         if (!preg_match('/^[A-Za-z0-9_.@-]{3,60}$/', $username) || $full === '' || (!$id && mb_strlen($pass) < 8) || ($pass !== '' && mb_strlen($pass) < 8)) {

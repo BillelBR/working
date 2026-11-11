@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
   username VARCHAR(60) NOT NULL,
   full_name VARCHAR(120) NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
-  role ENUM('admin','hr') NOT NULL DEFAULT 'hr',
+  role ENUM('admin','hr','guard') NOT NULL DEFAULT 'hr',    -- guard: may only open the entrance page (/gate)
   lang CHAR(2) NULL,
   active TINYINT(1) NOT NULL DEFAULT 1,
   last_login DATETIME NULL,
@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS employees (
   shift_id INT UNSIGNED NULL,
   base_salary DECIMAL(12,2) NOT NULL DEFAULT 0,
   pin_hash VARCHAR(255) NULL,                           -- PIN for the web clock page
+  badge_ver INT UNSIGNED NOT NULL DEFAULT 1,            -- printed QR badge: raising it cancels every badge printed before
   status ENUM('active','inactive') NOT NULL DEFAULT 'active',
   notes TEXT NULL,
   created_at DATETIME NOT NULL,
@@ -216,4 +217,31 @@ CREATE TABLE IF NOT EXISTS audit_log (
   ip VARCHAR(45) NULL,
   created_at DATETIME NOT NULL,
   KEY ix_audit_time (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Face and hand templates for the entrance camera: numbers only, never the photo. kind = face (128 numbers) or hand (finger proportions).
+CREATE TABLE IF NOT EXISTS biometrics (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  employee_id INT UNSIGNED NOT NULL,
+  kind ENUM('face','hand') NOT NULL,
+  side VARCHAR(5) NULL,                                 -- hand: left or right
+  vec TEXT NOT NULL,                                    -- JSON list of numbers
+  created_by INT UNSIGNED NULL,
+  created_at DATETIME NOT NULL,
+  KEY ix_bio_emp (employee_id, kind),
+  CONSTRAINT fk_bio_emp FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Every try at the entrance camera, recognised or not (the photo of a try is kept when the setting says so).
+CREATE TABLE IF NOT EXISTS gate_log (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  at DATETIME NOT NULL,
+  method VARCHAR(10) NOT NULL,                          -- qr, face, hand
+  result VARCHAR(12) NOT NULL,                          -- ok, unknown, duplicate, inactive, refused
+  employee_id INT UNSIGNED NULL,
+  score DECIMAL(6,4) NULL,                              -- distance to the best template (smaller = closer)
+  photo VARCHAR(80) NULL,
+  user_id INT UNSIGNED NULL,
+  KEY ix_gate_time (at),
+  KEY ix_gate_emp (employee_id, at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

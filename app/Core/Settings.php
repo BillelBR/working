@@ -30,6 +30,15 @@ final class Settings
         'portal_allowed_nets' => '',    // same format as clock_allowed_nets; empty = everywhere
         'annual_leave_days' => '30',    // yearly allowance, counted in calendar days
         'auto_approve_devices' => '1',
+        'gate_enabled' => '1',          // entrance camera page (/gate)
+        'gate_qr' => '1',               // employee shows a printed QR badge
+        'gate_face' => '1',             // face recognition
+        'gate_hand' => '0',             // hand (finger proportions): less precise than a face, off until the company chooses it
+        'gate_speak' => '1',            // the page speaks the result
+        'gate_photo' => '1',            // keep the photo of every try (proof for HR)
+        'gate_face_distance' => '0.50', // largest distance still accepted as the same face (smaller = stricter)
+        'gate_hand_distance' => '0.035',
+
         'last_recalc' => '0',
         'schema_version' => '1',
     ];
