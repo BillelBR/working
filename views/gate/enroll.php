@@ -48,7 +48,7 @@ $conf = [
     <div class="row">
       <div class="badge-card" style="width:190px"><div class="qr" id="e-qr" data-payload="<?= e($payload) ?>"></div><small class="num"><?= e($e['code']) ?></small></div>
       <div class="stack" style="flex:1;min-width:180px">
-        <a class="btn" href="<?= e(url('employees/badges?id=' . (int) $e['id'])) ?>" target="_blank" rel="noopener"><?= icon('print') ?> <?= e(t('gate.e_print_badge')) ?></a>
+        <a class="btn" href="<?= e(url('employees/badges?ids=' . (int) $e['id'])) ?>" target="_blank" rel="noopener"><?= icon('print') ?> <?= e(t('gate.e_print_badge')) ?></a>
         <form method="post" action="<?= e(url('employees/badge/reissue')) ?>" data-confirm="<?= e(t('gate.e_confirm_reissue')) ?>">
           <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $e['id'] ?>">
           <button class="btn danger" type="submit"><?= e(t('gate.e_reissue')) ?></button>

@@ -38,6 +38,9 @@ final class Settings
         'gate_photo' => '1',            // keep the photo of every try (proof for HR)
         'gate_face_distance' => '0.50', // largest distance still accepted as the same face (smaller = stricter)
         'gate_hand_distance' => '0.035',
+        'company_logo' => '',           // file name inside storage/logo/ (png, jpg or webp)
+        'badge_color' => '#5b45f0',     // main colour of the printed badges
+        'badge_note' => '',             // text on the back of the badge (empty = the standard sentence)
 
         'last_recalc' => '0',
         'schema_version' => '1',

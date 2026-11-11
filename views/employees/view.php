@@ -1,6 +1,6 @@
 <?php /** @var array $e @var array $sum @var array $days @var array $payments @var array $leaves */ ?>
 <div class="page-head">
-  <div class="person grow"><?= avatar($e) ?><div><h1><?= e(person_name($e)) ?></h1><p><?= e(trim(($e['position'] ?? '') . ' · ' . ($e['dept'] ?? ''), ' ·')) ?> <?= $e['status'] === 'inactive' ? badge('', t('employees.inactive')) : '' ?></p></div></div>
+  <div class="person grow"><?= avatar($e) ?><div><h1><?= e(person_name($e)) ?></h1><p><?= e(trim(($e['position'] ?? '') . ' · ' . ($e['dept'] ?? ''), ' ·')) ?> <?= $e['status'] === 'inactive' ? badge('', t('employees.inactive')) : ($e['status'] === 'suspended' ? badge('warn', t('employees.suspended')) : '') ?></p></div></div>
   <a class="btn" href="<?= e(url('employees')) ?>"><?= icon('chev-left', 'flip') ?> <?= e(t('common.back')) ?></a>
   <a class="btn primary" href="<?= e(url('employees/edit?id=' . (int) $e['id'])) ?>"><?= icon('edit') ?> <?= e(t('common.edit')) ?></a>
 </div>
@@ -37,10 +37,27 @@
     </form>
     <a class="btn" href="<?= e(url('employees/biometrics?id=' . (int) $e['id'])) ?>"><?= icon('face') ?> <?= e(t('gate.emp_manage')) ?></a>
     <p class="muted" style="margin:0"><small><?= icon('info') ?> <?= e(t('gate.emp_hint')) ?></small></p>
-    <form method="post" action="<?= e(url('employees/status')) ?>" data-confirm="<?= e(t($e['status'] === 'active' ? 'employees.confirm_deactivate' : 'employees.confirm_activate')) ?>">
-      <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $e['id'] ?>">
-      <button class="btn <?= $e['status'] === 'active' ? 'danger' : '' ?>" type="submit"><?= e(t($e['status'] === 'active' ? 'employees.deactivate' : 'employees.activate')) ?></button>
-    </form>
+    <hr style="border:0;border-top:1px solid var(--border);width:100%">
+    <h2><?= icon('shield') ?> <?= e(t('employees.state_title')) ?></h2>
+    <div class="row">
+      <?php if ($e['status'] === 'active') : ?><?= badge('ok', t('employees.active')) ?>
+      <?php elseif ($e['status'] === 'suspended') : ?><?= badge('warn', t('employees.suspended')) ?>
+      <?php else : ?><?= badge('bad', t('employees.inactive')) ?><?php endif; ?>
+      <?php if ($e['status'] === 'suspended' && $e['status_until']) : ?><small class="muted"><?= e(t('employees.until', ['date' => fmt_date($e['status_until'])])) ?></small><?php endif; ?>
+      <?php if ($e['status'] === 'inactive' && $e['end_date']) : ?><small class="muted"><?= e(t('employees.left_on', ['date' => fmt_date($e['end_date'])])) ?></small><?php endif; ?>
+    </div>
+    <?php if ($e['status'] !== 'active' && $e['status_note']) : ?><p class="muted" style="margin:0"><?= e($e['status_note']) ?></p><?php endif; ?>
+    <?php if ($e['status'] !== 'active') : ?><p class="muted" style="margin:0"><small><?= icon('info') ?> <?= e(t('employees.blocked_hint')) ?></small></p><?php endif; ?>
+    <div class="row">
+      <?php if ($e['status'] !== 'active') : ?>
+      <form method="post" action="<?= e(url('employees/status')) ?>" data-confirm="<?= e(t('employees.confirm_activate')) ?>">
+        <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $e['id'] ?>"><input type="hidden" name="to" value="active">
+        <button class="btn primary" type="submit"><?= icon('check') ?> <?= e(t('employees.activate')) ?></button>
+      </form>
+      <?php endif; ?>
+      <?php if ($e['status'] === 'active') : ?><button type="button" class="btn" data-dialog="dlg-suspend"><?= icon('alert') ?> <?= e(t('employees.suspend')) ?></button><?php endif; ?>
+      <?php if ($e['status'] !== 'inactive') : ?><button type="button" class="btn danger" data-dialog="dlg-leave"><?= icon('logout') ?> <?= e(t('employees.end_employment')) ?></button><?php endif; ?>
+    </div>
   </section>
 </div>
 
@@ -90,3 +107,28 @@
     </table></div>
   </section>
 </div>
+
+<dialog id="dlg-suspend">
+  <form method="post" action="<?= e(url('employees/status')) ?>">
+    <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $e['id'] ?>"><input type="hidden" name="to" value="suspended">
+    <div class="dlg-head"><h2><?= e(t('employees.suspend')) ?></h2><button type="button" class="btn icon-only ghost" data-close aria-label="<?= e(t('common.close')) ?>"><?= icon('x') ?></button></div>
+    <div class="dlg-body stack">
+      <p class="muted" style="margin:0"><?= e(t('employees.suspend_hint')) ?></p>
+      <div class="field"><label for="s-note"><?= e(t('employees.reason')) ?></label><input class="input" id="s-note" name="note" maxlength="255"></div>
+      <div class="field"><label for="s-date"><?= e(t('employees.suspend_until')) ?></label><input class="input" id="s-date" name="date" type="date" min="<?= e(date('Y-m-d')) ?>"><span class="hint"><?= e(t('employees.suspend_until_hint')) ?></span></div>
+    </div>
+    <div class="dlg-foot"><button type="button" class="btn" data-close><?= e(t('common.cancel')) ?></button><button class="btn danger" type="submit"><?= e(t('employees.suspend')) ?></button></div>
+  </form>
+</dialog>
+<dialog id="dlg-leave">
+  <form method="post" action="<?= e(url('employees/status')) ?>">
+    <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $e['id'] ?>"><input type="hidden" name="to" value="inactive">
+    <div class="dlg-head"><h2><?= e(t('employees.end_employment')) ?></h2><button type="button" class="btn icon-only ghost" data-close aria-label="<?= e(t('common.close')) ?>"><?= icon('x') ?></button></div>
+    <div class="dlg-body stack">
+      <p class="muted" style="margin:0"><?= e(t('employees.confirm_deactivate')) ?></p>
+      <div class="field"><label for="l-note"><?= e(t('employees.reason')) ?></label><input class="input" id="l-note" name="note" maxlength="255"></div>
+      <div class="field"><label for="l-date"><?= e(t('employees.end_date')) ?></label><input class="input" id="l-date" name="date" type="date" value="<?= e(date('Y-m-d')) ?>"></div>
+    </div>
+    <div class="dlg-foot"><button type="button" class="btn" data-close><?= e(t('common.cancel')) ?></button><button class="btn danger" type="submit"><?= e(t('employees.end_employment')) ?></button></div>
+  </form>
+</dialog>

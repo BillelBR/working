@@ -4,7 +4,7 @@ use App\Core\I18n;
 $b = static fn (string $k): string => chk(($s[$k] ?? '0') === '1');
 ?>
 <div class="page-head"><div class="grow"><h1><?= e(t('nav.settings')) ?></h1><p><?= e(t('settings.intro')) ?></p></div></div>
-<form method="post" action="<?= e(url('settings/save')) ?>" class="stack">
+<form method="post" action="<?= e(url('settings/save')) ?>" class="stack" enctype="multipart/form-data">
   <?= csrf_field() ?>
 
   <section class="card card-pad stack">
@@ -47,6 +47,17 @@ $b = static fn (string $k): string => chk(($s[$k] ?? '0') === '1');
       <div class="field"><label for="lng"><?= e(t('settings.lng')) ?></label><input class="input num" id="lng" name="clock_lng" value="<?= e($s['clock_lng']) ?>" dir="ltr" inputmode="decimal"></div>
       <div class="field"><label for="rad"><?= e(t('settings.radius')) ?> (m)</label><input class="input num" id="rad" name="clock_radius" type="number" min="20" max="5000" value="<?= (int) $s['clock_radius'] ?>"></div>
       <div class="field wide"><label class="check"><input type="checkbox" name="clock_require_selfie" value="1"<?= $b('clock_require_selfie') ?>> <?= e(t('settings.clock_selfie')) ?></label><span class="hint"><?= e(t('settings.https_hint')) ?></span></div>
+    </div>
+  </section>
+
+  <section class="card card-pad stack">
+    <h2><?= icon('qr') ?> <?= e(t('settings.s_badge')) ?></h2>
+    <div class="form-grid">
+      <div class="field"><label for="blogo"><?= e(t('settings.logo')) ?></label>
+        <?php if ($s['company_logo'] !== '') : ?><div class="row"><img src="<?= e(url('logo') . '?v=' . urlencode($s['company_logo'])) ?>" alt="" style="height:44px;max-width:160px;object-fit:contain;border:1px solid var(--border);border-radius:10px;padding:4px;background:#fff"><label class="check"><input type="checkbox" name="remove_logo" value="1"> <?= e(t('settings.logo_remove')) ?></label></div><?php endif; ?>
+        <input class="input" id="blogo" name="company_logo" type="file" accept="image/png,image/jpeg,image/webp"><span class="hint"><?= e(t('settings.logo_hint')) ?></span></div>
+      <div class="field"><label for="bcol"><?= e(t('settings.badge_color')) ?></label><input class="input" id="bcol" name="badge_color" type="color" value="<?= e($s['badge_color']) ?>" style="max-width:120px"></div>
+      <div class="field wide"><label for="bnote"><?= e(t('settings.badge_note')) ?></label><input class="input" id="bnote" name="badge_note" maxlength="160" value="<?= e($s['badge_note']) ?>" placeholder="<?= e(t('settings.badge_note_ph')) ?>"></div>
     </div>
   </section>
 

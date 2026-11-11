@@ -33,7 +33,7 @@ $inv = static fn (string $k): string => isset($errors[$k]) ? ' invalid' : '';
       <div class="field"><label for="ed"><?= e(t('employees.end_date')) ?></label><input class="input<?= $inv('end_date') ?>" id="ed" name="end_date" type="date" value="<?= e($g('end_date')) ?>"><?= field_error($errors, 'end_date') ?></div>
       <div class="field"><label for="sal"><?= e(t('employees.salary')) ?></label><input class="input num<?= $inv('base_salary') ?>" id="sal" name="base_salary" inputmode="decimal" value="<?= e($g('base_salary')) ?>" dir="ltr"><span class="hint"><?= e(t('employees.salary_hint')) ?></span><?= field_error($errors, 'base_salary') ?></div>
       <div class="field"><label for="st"><?= e(t('employees.status')) ?></label>
-        <select class="input" id="st" name="status"><option value="active"<?= sel($g('status'), 'active') ?>><?= e(t('employees.active')) ?></option><option value="inactive"<?= sel($g('status'), 'inactive') ?>><?= e(t('employees.inactive')) ?></option></select></div>
+        <select class="input" id="st" name="status"><option value="active"<?= sel($g('status'), 'active') ?>><?= e(t('employees.active')) ?></option><option value="suspended"<?= sel($g('status'), 'suspended') ?>><?= e(t('employees.suspended')) ?></option><option value="inactive"<?= sel($g('status'), 'inactive') ?>><?= e(t('employees.inactive')) ?></option></select></div>
     </div>
   </section>
   <section class="card card-pad stack">

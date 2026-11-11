@@ -1,5 +1,5 @@
 <?php /** @var array $rows @var string $f */
-$tabs = ['' => 'common.all', 'ok' => 'gate.r_ok', 'unknown' => 'gate.r_unknown', 'duplicate' => 'gate.r_duplicate', 'inactive' => 'gate.r_inactive'];
+$tabs = ['' => 'common.all', 'ok' => 'gate.r_ok', 'unknown' => 'gate.r_unknown', 'duplicate' => 'gate.r_duplicate', 'blocked' => 'gate.r_blocked'];
 ?>
 <div class="page-head">
   <div class="grow"><h1><?= e(t('gate.log_title')) ?></h1><p><?= e(t('gate.log_intro')) ?></p></div>
@@ -18,7 +18,7 @@ $tabs = ['' => 'common.all', 'ok' => 'gate.r_ok', 'unknown' => 'gate.r_unknown',
       <td class="num nowrap"><?= e(fmt_dt($r['at'])) ?></td>
       <td><?= $r['first_name'] !== null ? e(trim($r['first_name'] . ' ' . $r['last_name'])) : '<span class="muted">-</span>' ?></td>
       <td><?= e(t('gate.s_' . $r['method'])) ?></td>
-      <td><?= badge($r['result'] === 'ok' ? 'ok' : ($r['result'] === 'unknown' ? 'bad' : 'warn'), t('gate.r_' . $r['result'])) ?></td>
+      <td><?= badge($r['result'] === 'ok' ? 'ok' : (in_array($r['result'], ['unknown', 'suspended', 'left'], true) ? 'bad' : 'warn'), t('gate.r_' . $r['result'])) ?></td>
       <td class="num"><?= $r['score'] !== null ? e((string) $r['score']) : '' ?></td>
       <td><?php if ($r['photo']) : ?><a href="<?= e(url('gate/photo?id=' . (int) $r['id'])) ?>" target="_blank" rel="noopener"><?= icon('camera') ?></a><?php endif; ?></td>
     </tr>

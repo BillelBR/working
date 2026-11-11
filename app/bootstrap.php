@@ -33,6 +33,7 @@ if (\App\Core\Config::installed()) {
             date_default_timezone_set($tz);
         }
         \App\Services\Migrator::run();             // an installation made by an older version is brought up to date here
+        \App\Services\EmployeeService::expireSuspensions();
     } catch (Throwable $e) {
         // database not reachable yet: the page that needs it will say so
     }

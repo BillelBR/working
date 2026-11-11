@@ -28,7 +28,7 @@ final class EmployeeController
             $where[] = 'e.department_id = ?';
             $args[] = $dep;
         }
-        if (in_array($status, ['active', 'inactive'], true)) {
+        if (in_array($status, ['active', 'suspended', 'inactive'], true)) {
             $where[] = 'e.status = ?';
             $args[] = $status;
         }
@@ -108,7 +108,7 @@ final class EmployeeController
         if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errors['email'] = t('err.email');
         }
-        $status = post('status') === 'inactive' ? 'inactive' : 'active';
+        $status = in_array(post('status'), ['inactive', 'suspended'], true) ? post('status') : 'active';
         $dep = (int) post('department_id') ?: null;
         $newDep = post('new_department');
         $shift = (int) post('shift_id') ?: null;
@@ -125,8 +125,14 @@ final class EmployeeController
         $vals = [$code, $first, $last, $dep, post('position') ?: null, post('phone') ?: null, $email ?: null, post('national_id') ?: null,
             $hire ?: null, $end ?: null, $shift, (float) $salary, $status, post('notes') ?: null];
         if ($id) {
-            $old = Db::one('SELECT code, shift_id, status FROM employees WHERE id = ?', [$id]);
+            $old = Db::one('SELECT code, shift_id, status, status_note, status_until FROM employees WHERE id = ?', [$id]);
             Db::exec('UPDATE employees SET code=?, first_name=?, last_name=?, department_id=?, position=?, phone=?, email=?, national_id=?, hire_date=?, end_date=?, shift_id=?, base_salary=?, status=?, notes=?, updated_at=? WHERE id=?', array_merge($vals, [$now, $id]));
+            if ($status === 'active') {
+                Db::exec('UPDATE employees SET status_note = NULL, status_until = NULL WHERE id = ?', [$id]);
+            }
+            if ($old && $old['status'] !== $status) {
+                \App\Services\EmployeeService::syncSuspension($id, $old['status'], $status, null, null);
+            }
             Audit::log('employee.update', 'employee', $id, ['code' => $code]);
         } else {
             $id = Db::insert('INSERT INTO employees (code, first_name, last_name, department_id, position, phone, email, national_id, hire_date, end_date, shift_id, base_salary, status, notes, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', array_merge($vals, [$now, $now]));
@@ -156,19 +162,38 @@ final class EmployeeController
         redirect('employees/view?id=' . $id);
     }
 
+    /** active / suspended (for a while, optional reason and last day) / inactive (left or dismissed, optional reason and date). */
     public static function status(): void
     {
         $id = (int) post('id');
+        $to = post('to', 'toggle');
         $emp = Db::one('SELECT status, end_date FROM employees WHERE id = ?', [$id]);
-        if ($emp) {
-            if ($emp['status'] === 'active') {
-                Db::exec("UPDATE employees SET status = 'inactive', end_date = COALESCE(end_date, ?), updated_at = ? WHERE id = ?", [date('Y-m-d'), date('Y-m-d H:i:s'), $id]);
-            } else {
-                Db::exec("UPDATE employees SET status = 'active', end_date = NULL, updated_at = ? WHERE id = ?", [date('Y-m-d H:i:s'), $id]);
-            }
-            Audit::log('employee.status', 'employee', $id, ['to' => $emp['status'] === 'active' ? 'inactive' : 'active']);
-            flash('ok', t('employees.saved'));
+        if (!$emp) {
+            redirect('employees');
         }
+        if ($to === 'toggle') {                                    // older forms: one button
+            $to = $emp['status'] === 'active' ? 'inactive' : 'active';
+        }
+        if (!in_array($to, ['active', 'suspended', 'inactive'], true)) {
+            redirect('employees/view?id=' . $id);
+        }
+        $note = mb_substr(post('note'), 0, 255) ?: null;
+        $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', post('date')) && strtotime(post('date')) !== false ? post('date') : null;
+        $now = date('Y-m-d H:i:s');
+        if ($to === 'active') {
+            Db::exec("UPDATE employees SET status = 'active', end_date = NULL, status_note = NULL, status_until = NULL, updated_at = ? WHERE id = ?", [$now, $id]);
+        } elseif ($to === 'suspended') {
+            if ($date !== null && $date < date('Y-m-d')) {
+                flash('err', t('employees.err_until'));
+                redirect('employees/view?id=' . $id);
+            }
+            Db::exec("UPDATE employees SET status = 'suspended', status_note = ?, status_until = ?, updated_at = ? WHERE id = ?", [$note, $date, $now, $id]);
+        } else {
+            Db::exec("UPDATE employees SET status = 'inactive', end_date = COALESCE(?, end_date, ?), status_note = ?, status_until = NULL, updated_at = ? WHERE id = ?", [$date, date('Y-m-d'), $note, $now, $id]);
+        }
+        \App\Services\EmployeeService::syncSuspension($id, $emp['status'], $to, $note, $to === 'suspended' ? $date : null);
+        Audit::log('employee.status', 'employee', $id, ['from' => $emp['status'], 'to' => $to, 'reason' => $note, 'date' => $date]);
+        flash('ok', t('employees.saved'));
         redirect('employees/view?id=' . $id);
     }
 

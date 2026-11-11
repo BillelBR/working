@@ -104,7 +104,11 @@ final class ClockService
         static $dummy = null;
         $dummy ??= password_hash(bin2hex(random_bytes(8)), PASSWORD_DEFAULT);
         $hash = ($emp && $emp['pin_hash']) ? $emp['pin_hash'] : $dummy;
-        $ok = password_verify($pin, $hash) && $emp !== null && $emp['pin_hash'] && $emp['status'] === 'active';
+        $pinOk = password_verify($pin, $hash) && $emp !== null && $emp['pin_hash'];
+        if ($pinOk && $emp['status'] !== 'active') {        // only somebody who knows the PIN is told why (no way to discover who exists)
+            return ['ok' => false, 'error' => $emp['status'] === 'suspended' ? 'clock.err_suspended' : 'clock.err_left'];
+        }
+        $ok = $pinOk;
         if (!$ok) {
             Db::exec('INSERT INTO login_attempts (ip, username, attempted_at) VALUES (?, ?, ?)', [$ip, 'clock:' . $code, date('Y-m-d H:i:s')]);
             return ['ok' => false, 'error' => 'clock.err_credentials'];

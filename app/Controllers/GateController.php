@@ -54,9 +54,9 @@ final class GateController
         $vec = json_decode((string) ($_POST['vec'] ?? ''), true);
         $in['vec'] = is_array($vec) ? $vec : null;
         $res = GateService::process($method, $in, post('mode', 'auto'), (string) ($_POST['photo'] ?? ''), Auth::id());
-        $vars = ['name' => $res['name'] ?? '', 'first' => $res['first'] ?? '', 'time' => $res['again'] ?? ($res['time'] ?? '')];
+        $vars = ['name' => $res['name'] ?? '', 'first' => $res['first'] ?? '', 'time' => $res['again'] ?? ($res['time'] ?? ''), 'reason' => $res['reason'] ?? ''];
         $key = $res['ok'] ? ($res['direction'] === 'in' ? 'ok_in' : 'ok_out') : $res['status'];
-        json_out($res + ['message' => t('gate.say_' . $key, $vars), 'sound' => $key], $res['ok'] || in_array($res['status'], ['unknown', 'duplicate', 'inactive'], true) ? 200 : 422);
+        json_out($res + ['message' => t('gate.say_' . $key, $vars), 'sound' => $key, 'blocked' => in_array($res['status'], ['suspended', 'left'], true)], $res['ok'] || in_array($res['status'], ['unknown', 'duplicate', 'inactive', 'suspended', 'left'], true) ? 200 : 422);
     }
 
     // ---- enrolment ------------------------------------------------------------------------------
@@ -105,18 +105,60 @@ final class GateController
 
     // ---- badges ---------------------------------------------------------------------------------
 
+    /** The page where badges are chosen and printed: card (85.6 x 54 mm) or lanyard badge (54 x 86 mm), A4 sheet or one per page. */
     public static function badges(): void
     {
-        $id = (int) qs('id');
-        $rows = Db::all(
-            "SELECT e.id, e.code, e.first_name, e.last_name, e.position, e.badge_ver, d.name AS dept FROM employees e LEFT JOIN departments d ON d.id = e.department_id
-              WHERE e.status = 'active'" . ($id ? ' AND e.id = ' . $id : '') . ' ORDER BY e.first_name, e.last_name LIMIT 300'
+        $fmt = qs('fmt') === 'badge' ? 'badge' : 'card';
+        $layout = qs('layout') === 'single' ? 'single' : 'sheet';
+        $back = qs('back', '1') !== '0';
+        $dep = (int) qs('dep');
+        $all = Db::all(
+            "SELECT e.id, e.code, e.first_name, e.last_name, e.position, e.badge_ver, e.department_id, d.name AS dept FROM employees e LEFT JOIN departments d ON d.id = e.department_id
+              WHERE e.status = 'active'" . ($dep > 0 ? ' AND e.department_id = ' . $dep : '') . ' ORDER BY e.first_name, e.last_name LIMIT 300'
         );
-        foreach ($rows as &$r) {
-            $r['payload'] = GateService::badgePayload($r);
+        $picked = null;
+        if (isset($_GET['sel']) && is_array($_GET['sel'])) {
+            $picked = array_map('intval', $_GET['sel']);
+        } elseif (qs('ids') !== '') {
+            $picked = array_map('intval', explode(',', qs('ids')));
         }
-        unset($r);
-        View::render('gate/badges', ['title' => t('gate.badges_title'), 'rows' => $rows, 'company' => Settings::get('company_name'), 'one' => $id > 0, 'printPage' => true], 'layout_plain');
+        $rows = [];
+        foreach ($all as $r) {
+            if ($picked === null || in_array((int) $r['id'], $picked, true)) {
+                $r['payload'] = GateService::badgePayload($r);
+                $rows[] = $r;
+            }
+        }
+        // pages: on an A4 sheet the backs are laid out mirrored, so that printing both sides puts every back behind its front
+        $cols = $fmt === 'card' ? 2 : 3;
+        $perPage = $fmt === 'card' ? 10 : 9;
+        $pages = [];
+        if ($layout === 'sheet') {
+            foreach (array_chunk($rows, $perPage) as $chunk) {
+                $pages[] = ['kind' => 'front', 'items' => $chunk];
+                if ($back) {
+                    $mirror = [];
+                    foreach (array_chunk($chunk, $cols) as $line) {
+                        $line = array_pad($line, $cols, null);
+                        $mirror = array_merge($mirror, array_reverse($line));
+                    }
+                    $pages[] = ['kind' => 'back', 'items' => $mirror];
+                }
+            }
+        } else {
+            foreach ($rows as $r) {
+                $pages[] = ['kind' => 'front', 'items' => [$r]];
+                if ($back) {
+                    $pages[] = ['kind' => 'back', 'items' => [$r]];
+                }
+            }
+        }
+        View::render('gate/badges', [
+            'title' => t('gate.badges_title'), 'active' => 'employees', 'rows' => $rows, 'all' => $all, 'picked' => $picked, 'fmt' => $fmt, 'layout' => $layout, 'back' => $back, 'dep' => $dep,
+            'departments' => Db::all('SELECT id, name FROM departments ORDER BY name'), 'pages' => $pages, 'cols' => $cols, 'company' => Settings::get('company_name'),
+            'logo' => Settings::get('company_logo') !== '' ? url('logo') . '?v=' . urlencode((string) Settings::get('company_logo')) : '',
+            'color' => (string) Settings::get('badge_color'), 'note' => (string) Settings::get('badge_note'),
+        ]);
     }
 
     public static function reissue(): void
@@ -136,7 +178,7 @@ final class GateController
         $f = qs('r');
         $rows = Db::all(
             'SELECT g.*, e.first_name, e.last_name FROM gate_log g LEFT JOIN employees e ON e.id = g.employee_id'
-            . (in_array($f, ['ok', 'unknown', 'duplicate', 'inactive'], true) ? ' WHERE g.result = ' . Db::pdo()->quote($f) : '') . ' ORDER BY g.id DESC LIMIT 200'
+            . ($f === 'blocked' ? " WHERE g.result IN ('suspended', 'left')" : (in_array($f, ['ok', 'unknown', 'duplicate', 'inactive', 'suspended', 'left'], true) ? ' WHERE g.result = ' . Db::pdo()->quote($f) : '')) . ' ORDER BY g.id DESC LIMIT 200'
         );
         View::render('gate/log', ['title' => t('gate.log_title'), 'active' => 'gatelog', 'rows' => $rows, 'f' => $f]);
     }

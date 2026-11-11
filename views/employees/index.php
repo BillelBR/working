@@ -2,6 +2,7 @@
 <div class="page-head">
   <div class="grow"><h1><?= e(t('nav.employees')) ?></h1><p><?= e(t('employees.count', ['n' => count($rows)])) ?></p></div>
   <button type="button" class="btn" data-dialog="dlg-deps"><?= icon('layers') ?> <?= e(t('employees.departments')) ?></button>
+  <a class="btn" href="<?= e(url('employees/badges')) ?>"><?= icon('qr') ?> <?= e(t('gate.b_open')) ?></a>
   <a class="btn primary" href="<?= e(url('employees/edit')) ?>"><?= icon('plus') ?> <?= e(t('employees.new')) ?></a>
 </div>
 
@@ -10,7 +11,7 @@
   <div class="field"><label for="dep"><?= e(t('employees.department')) ?></label>
     <select class="input" id="dep" name="dep" data-autosubmit><option value="0"><?= e(t('common.all')) ?></option><?php foreach ($departments as $d) : ?><option value="<?= (int) $d['id'] ?>"<?= sel($dep, $d['id']) ?>><?= e($d['name']) ?></option><?php endforeach; ?></select></div>
   <div class="field"><label for="status"><?= e(t('employees.status')) ?></label>
-    <select class="input" id="status" name="status" data-autosubmit><option value="active"<?= sel($status, 'active') ?>><?= e(t('employees.active')) ?></option><option value="inactive"<?= sel($status, 'inactive') ?>><?= e(t('employees.inactive')) ?></option><option value="all"<?= sel($status, 'all') ?>><?= e(t('common.all')) ?></option></select></div>
+    <select class="input" id="status" name="status" data-autosubmit><option value="active"<?= sel($status, 'active') ?>><?= e(t('employees.active')) ?></option><option value="suspended"<?= sel($status, 'suspended') ?>><?= e(t('employees.suspended')) ?></option><option value="inactive"<?= sel($status, 'inactive') ?>><?= e(t('employees.inactive')) ?></option><option value="all"<?= sel($status, 'all') ?>><?= e(t('common.all')) ?></option></select></div>
   <button class="btn" type="submit"><?= icon('search') ?> <?= e(t('common.search')) ?></button>
 </form>
 
@@ -25,7 +26,7 @@
       <td><a class="person" href="<?= e(url('employees/view?id=' . (int) $r['id'])) ?>"><?= avatar($r) ?><span><b><?= e(person_name($r)) ?></b><small class="muted"><?= e($r['position'] ?? '') ?></small></span></a></td>
       <td><?= e($r['dept'] ?? '') ?></td>
       <td><?php if ($r['shift_name']) : ?><span class="dot" style="background:<?= e($r['shift_color']) ?>"></span> <?= e($r['shift_name']) ?><?php else : ?><span class="badge warn"><?= e(t('employees.no_shift')) ?></span><?php endif; ?></td>
-      <td><?php if ($r['status'] === 'inactive') : ?><?= badge('', t('employees.inactive')) ?><?php elseif ($r['today'] === 'pending' && $r['first_in']) : ?><?= badge('ok', t('status.present')) ?> <small class="num muted"><?= e(fmt_time($r['first_in'])) ?></small><?php else : ?><?= status_badge($r['today']) ?><?php endif; ?><?php if ((int) $r['late_minutes'] > 0) : ?> <?= badge('warn', t('status.late')) ?><?php endif; ?></td>
+      <td><?php if ($r['status'] === 'inactive') : ?><?= badge('', t('employees.inactive')) ?><?php elseif ($r['status'] === 'suspended') : ?><?= badge('warn', t('employees.suspended')) ?><?php elseif ($r['today'] === 'pending' && $r['first_in']) : ?><?= badge('ok', t('status.present')) ?> <small class="num muted"><?= e(fmt_time($r['first_in'])) ?></small><?php else : ?><?= status_badge($r['today']) ?><?php endif; ?><?php if ((int) $r['late_minutes'] > 0) : ?> <?= badge('warn', t('status.late')) ?><?php endif; ?></td>
       <td class="actions"><a class="btn sm" href="<?= e(url('employees/edit?id=' . (int) $r['id'])) ?>"><?= icon('edit') ?> <?= e(t('common.edit')) ?></a></td>
     </tr>
   <?php endforeach; ?>

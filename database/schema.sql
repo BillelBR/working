@@ -66,7 +66,9 @@ CREATE TABLE IF NOT EXISTS employees (
   base_salary DECIMAL(12,2) NOT NULL DEFAULT 0,
   pin_hash VARCHAR(255) NULL,                           -- PIN for the web clock page
   badge_ver INT UNSIGNED NOT NULL DEFAULT 1,            -- printed QR badge: raising it cancels every badge printed before
-  status ENUM('active','inactive') NOT NULL DEFAULT 'active',
+  status ENUM('active','suspended','inactive') NOT NULL DEFAULT 'active',   -- suspended = stopped for a while, inactive = left / dismissed
+  status_note VARCHAR(255) NULL,                        -- why (suspension or end of employment)
+  status_until DATE NULL,                               -- suspension: last day; the employee is active again the day after
   notes TEXT NULL,
   created_at DATETIME NOT NULL,
   updated_at DATETIME NOT NULL,
@@ -244,4 +246,16 @@ CREATE TABLE IF NOT EXISTS gate_log (
   user_id INT UNSIGNED NULL,
   KEY ix_gate_time (at),
   KEY ix_gate_emp (employee_id, at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Periods an employee was suspended: those days are not counted absent (they show as leave).
+CREATE TABLE IF NOT EXISTS employee_suspensions (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  employee_id INT UNSIGNED NOT NULL,
+  start_date DATE NOT NULL,
+  end_date DATE NULL,                                   -- NULL = still suspended
+  note VARCHAR(255) NULL,
+  created_at DATETIME NOT NULL,
+  KEY ix_susp_emp (employee_id, start_date),
+  CONSTRAINT fk_susp_emp FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

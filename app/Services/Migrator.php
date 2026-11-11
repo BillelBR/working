@@ -13,7 +13,7 @@ use App\Core\Settings;
  */
 final class Migrator
 {
-    public const LATEST = 3;
+    public const LATEST = 4;
 
     public static function run(): void
     {
@@ -41,6 +41,27 @@ final class Migrator
     private static function hasIndex(string $table, string $index): bool
     {
         return (int) Db::val('SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?', [$table, $index]) > 0;
+    }
+
+    /** 4: an employee can be suspended for a while (with a reason and an end date), not only deactivated. */
+    private static function step4(): void
+    {
+        Db::pdo()->exec("ALTER TABLE employees MODIFY status ENUM('active','suspended','inactive') NOT NULL DEFAULT 'active'");
+        foreach (['status_note' => 'VARCHAR(255) NULL AFTER status', 'status_until' => 'DATE NULL AFTER status_note'] as $col => $def) {
+            if (!self::hasColumn('employees', $col)) {
+                Db::pdo()->exec('ALTER TABLE employees ADD COLUMN ' . $col . ' ' . $def);
+            }
+        }
+        Db::pdo()->exec("CREATE TABLE IF NOT EXISTS employee_suspensions (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  employee_id INT UNSIGNED NOT NULL,
+  start_date DATE NOT NULL,
+  end_date DATE NULL,                                   -- NULL = still suspended
+  note VARCHAR(255) NULL,
+  created_at DATETIME NOT NULL,
+  KEY ix_susp_emp (employee_id, start_date),
+  CONSTRAINT fk_susp_emp FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     }
 
     /** 3: entrance camera: guard role, QR badge version, face/hand templates, gate log. */

@@ -65,7 +65,11 @@ final class EmployeeAuth
         static $dummy = null;
         $dummy ??= password_hash(bin2hex(random_bytes(8)), PASSWORD_DEFAULT);
         $hash = ($row && $row['pin_hash']) ? $row['pin_hash'] : $dummy;
-        $ok = password_verify($pin, $hash) && $row !== null && $row['pin_hash'] && $row['status'] === 'active';
+        $pinOk = password_verify($pin, $hash) && $row !== null && $row['pin_hash'];
+        if ($pinOk && $row['status'] !== 'active') {
+            return ['ok' => false, 'error' => $row['status'] === 'suspended' ? 'portal.err_suspended' : 'portal.err_left'];
+        }
+        $ok = $pinOk;
         if (!$ok) {
             Db::exec('INSERT INTO login_attempts (ip, username, attempted_at) VALUES (?, ?, ?)', [$ip, 'portal:' . $code, date('Y-m-d H:i:s')]);
             return ['ok' => false, 'error' => 'portal.err_credentials'];

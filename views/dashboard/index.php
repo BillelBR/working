@@ -15,6 +15,7 @@ $pct = $stats['expected'] > 0 ? (int) round($stats['arrived'] * 100 / $stats['ex
 <?php
 $chips = [];
 if ($alerts['leaveRequests'] > 0) { $chips[] = ['bad', 'leaves', t('alerts.leave_requests', ['n' => $alerts['leaveRequests']])]; }
+if ($alerts['blocked'] > 0) { $chips[] = ['bad', 'gate/log?r=blocked', t('alerts.blocked', ['n' => $alerts['blocked']])]; }
 if ($alerts['overdue'] > 0) { $chips[] = ['bad', 'payroll', t('alerts.overdue', ['n' => $alerts['overdue']])]; }
 if ($alerts['dueToday'] > 0) { $chips[] = ['warn', 'payroll', t('alerts.due_today', ['n' => $alerts['dueToday']])]; }
 if ($alerts['pending'] > 0) { $chips[] = ['bad', 'devices', t('alerts.pending_devices', ['n' => $alerts['pending']])]; }

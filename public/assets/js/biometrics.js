@@ -12,7 +12,7 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       var e0 = new Error('insecure'); e0.code = 'insecure'; return Promise.reject(e0);
     }
-    var video_c = { width: { ideal: 640 }, height: { ideal: 480 } };
+    var video_c = { width: { ideal: 1280 }, height: { ideal: 720 } };
     if (deviceId) video_c.deviceId = { exact: deviceId };
     return navigator.mediaDevices.getUserMedia({ video: video_c, audio: false }).then(function (stream) {
       video.srcObject = stream;
@@ -68,7 +68,7 @@
   /** @returns {string|null} the text of a QR code in the picture */
   Bio.readQr = function (video) {
     if (!video.videoWidth || typeof global.jsQR !== 'function') return null;
-    var w = Math.min(560, video.videoWidth);
+    var w = Math.min(800, video.videoWidth);
     var h = Math.round(w * video.videoHeight / video.videoWidth);
     qrCanvas.width = w; qrCanvas.height = h;
     qrCtx.drawImage(video, 0, 0, w, h);

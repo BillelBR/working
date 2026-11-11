@@ -42,7 +42,7 @@ final class GateService
         if (!preg_match('/^WKB1\.([A-Za-z0-9_-]{1,30})\.(\d{1,9})\.([A-Za-z0-9_-]{12})$/', $text, $m)) {
             return null;
         }
-        $emp = Db::one('SELECT id, code, first_name, last_name, status, badge_ver FROM employees WHERE code = ?', [$m[1]]);
+        $emp = Db::one('SELECT id, code, first_name, last_name, status, status_note, badge_ver FROM employees WHERE code = ?', [$m[1]]);
         if (!$emp || (int) $emp['badge_ver'] !== (int) $m[2] || !hash_equals(self::badgeMac((int) $emp['id'], (int) $emp['badge_ver']), $m[3])) {
             return null;
         }
@@ -132,11 +132,11 @@ final class GateService
         return ['emp' => $named ? $r['emp'] : null, 'dist' => $r['dist'], 'second' => $r['second']];
     }
 
-    /** @return array<int, list<array{side:?string, vec:list<float>}>> templates of active employees */
+    /** @return array<int, list<array{side:?string, vec:list<float>}>> templates of every employee: a suspended person must be recognised to be told so */
     public static function templates(string $kind, ?int $exceptEmployee = null): array
     {
         $rows = Db::all(
-            "SELECT b.employee_id, b.side, b.vec FROM biometrics b JOIN employees e ON e.id = b.employee_id WHERE b.kind = ? AND e.status = 'active'" . ($exceptEmployee ? ' AND b.employee_id <> ' . (int) $exceptEmployee : ''),
+            "SELECT b.employee_id, b.side, b.vec FROM biometrics b JOIN employees e ON e.id = b.employee_id WHERE b.kind = ?" . ($exceptEmployee ? ' AND b.employee_id <> ' . (int) $exceptEmployee : ''),
             [$kind]
         );
         $out = [];
@@ -171,7 +171,7 @@ final class GateService
 
     /**
      * @param array{code?:string, vec?:mixed, side?:string} $in
-     * @return array{ok:bool, status:string, name?:string, first?:string, direction?:string, time?:string, again?:string, score?:float}
+     * @return array{ok:bool, status:string, name?:string, first?:string, direction?:string, time?:string, again?:string, score?:float, reason?:string}
      */
     public static function process(string $method, array $in, string $mode, ?string $photoDataUrl, ?int $userId): array
     {
@@ -193,7 +193,7 @@ final class GateService
             $res = self::match($method, $vec, self::templates($method), $max > 0 ? $max : ($isFace ? 0.50 : 0.035), $side);
             $score = round($res['dist'], 4);
             if ($res['emp'] !== null) {
-                $emp = Db::one('SELECT id, code, first_name, last_name, status FROM employees WHERE id = ?', [$res['emp']]);
+                $emp = Db::one('SELECT id, code, first_name, last_name, status, status_note FROM employees WHERE id = ?', [$res['emp']]);
             }
         }
 
@@ -203,9 +203,10 @@ final class GateService
             return ['ok' => false, 'status' => 'unknown', 'score' => $score];
         }
         $name = trim($emp['first_name'] . ' ' . $emp['last_name']);
-        if ($emp['status'] !== 'active') {
-            self::log($method, 'inactive', (int) $emp['id'], $score, $photo, $userId);
-            return ['ok' => false, 'status' => 'inactive', 'name' => $name, 'first' => $emp['first_name']];
+        if ($emp['status'] !== 'active') {                     // suspended or left: no punch, a clear answer, and a trace (with the photo) for HR
+            $why = $emp['status'] === 'suspended' ? 'suspended' : 'left';
+            self::log($method, $why, (int) $emp['id'], $score, $photo, $userId);
+            return ['ok' => false, 'status' => $why, 'name' => $name, 'first' => $emp['first_name'], 'reason' => (string) ($emp['status_note'] ?? '')];
         }
 
         $now = time();

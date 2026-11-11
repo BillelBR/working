@@ -91,11 +91,12 @@ final class DashboardController
         $pending = (int) Db::val('SELECT COUNT(*) FROM devices WHERE approved = 0');
         $offline = (int) Db::val("SELECT COUNT(*) FROM devices WHERE approved = 1 AND enabled = 1 AND protocol = 'adms' AND (last_seen IS NULL OR last_seen < ?)", [date('Y-m-d H:i:s', time() - 900)]);
         $noShift = (int) Db::val("SELECT COUNT(*) FROM employees WHERE status = 'active' AND shift_id IS NULL");
+        $blocked = (int) Db::val("SELECT COUNT(*) FROM gate_log WHERE result IN ('suspended', 'left') AND at >= ?", [date('Y-m-d 00:00:00')]);
         $missing = (int) Db::val("SELECT COUNT(*) FROM attendance_days WHERE status = 'incomplete' AND work_date >= ?", [date('Y-m-d', strtotime('-7 days'))]);
         View::render('dashboard/index', [
             'title' => t('nav.dashboard'), 'active' => 'dashboard',
             'stats' => self::stats(), 'recent' => self::recent(), 'week' => self::week(),
-            'alerts' => compact('overdue', 'dueToday', 'unmatched', 'pending', 'offline', 'noShift', 'missing') + ['leaveRequests' => \App\Services\LeaveService::pendingCount()],
+            'alerts' => compact('overdue', 'dueToday', 'unmatched', 'pending', 'offline', 'noShift', 'missing', 'blocked') + ['leaveRequests' => \App\Services\LeaveService::pendingCount()],
         ]);
     }
 

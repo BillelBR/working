@@ -17,6 +17,57 @@ final class SettingsController
         View::render('settings/index', ['title' => t('nav.settings'), 'active' => 'settings', 's' => Settings::all() + Settings::DEFAULTS, 'zones' => \DateTimeZone::listIdentifiers()]);
     }
 
+    /** A logo for the badges: png, jpg or webp (never svg: it can carry scripts), at most 400 KB. Returns the new file name, '' to remove, null to keep. */
+    private static function saveLogo(array &$errors): ?string
+    {
+        $old = (string) Settings::get('company_logo');
+        $drop = static function () use ($old): void {
+            if ($old !== '' && preg_match('/^logo-[0-9a-f]{8}\.(png|jpg|webp)$/', $old)) {
+                @unlink(ROOT . '/storage/logo/' . $old);
+            }
+        };
+        if (post('remove_logo') === '1') {
+            $drop();
+            return '';
+        }
+        $f = $_FILES['company_logo'] ?? null;
+        if (!$f || $f['error'] === UPLOAD_ERR_NO_FILE) {
+            return null;
+        }
+        $info = $f['error'] === UPLOAD_ERR_OK && $f['size'] > 0 && $f['size'] <= 400000 ? @getimagesize($f['tmp_name']) : false;
+        $ext = $info ? [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_WEBP => 'webp'][$info[2]] ?? null : null;
+        if (!$info || $ext === null || $info[0] > 2500 || $info[1] > 2500 || !is_uploaded_file($f['tmp_name'])) {
+            $errors[] = t('settings.err_logo');
+            return null;
+        }
+        $dir = ROOT . '/storage/logo';
+        if (!is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+        $name = 'logo-' . bin2hex(random_bytes(4)) . '.' . $ext;
+        if (!move_uploaded_file($f['tmp_name'], $dir . '/' . $name)) {
+            $errors[] = t('settings.err_logo');
+            return null;
+        }
+        $drop();
+        return $name;
+    }
+
+    public static function logo(): void
+    {
+        $name = (string) Settings::get('company_logo');
+        $file = ROOT . '/storage/logo/' . $name;
+        if (!preg_match('/^logo-[0-9a-f]{8}\.(png|jpg|webp)$/', $name, $m) || !is_file($file)) {
+            http_response_code(404);
+            exit;
+        }
+        header('Content-Type: ' . ['png' => 'image/png', 'jpg' => 'image/jpeg', 'webp' => 'image/webp'][$m[1]]);
+        header('Cache-Control: public, max-age=86400');
+        header('Content-Length: ' . filesize($file));
+        readfile($file);
+        exit;
+    }
+
     public static function save(): void
     {
         $errors = [];
@@ -48,6 +99,12 @@ final class SettingsController
         }
         $fd = str_replace(',', '.', post('gate_face_distance', '0.50'));
         $set['gate_face_distance'] = is_numeric($fd) ? (string) max(0.30, min(0.60, (float) $fd)) : '0.50';
+        $set['badge_color'] = preg_match('/^#[0-9a-fA-F]{6}$/', post('badge_color')) ? strtolower(post('badge_color')) : '#5b45f0';
+        $set['badge_note'] = mb_substr(post('badge_note'), 0, 160);
+        $logo = self::saveLogo($errors);
+        if ($logo !== null) {
+            $set['company_logo'] = $logo;
+        }
         $set['clock_radius'] = (string) max(20, min(5000, (int) post('clock_radius', '150')));
         if ($set['clock_geo_enabled'] === '1' && ($set['clock_lat'] === '' || $set['clock_lng'] === '')) {
             $errors[] = t('settings.err_gps_needed');

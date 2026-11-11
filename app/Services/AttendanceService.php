@@ -58,6 +58,7 @@ final class AttendanceService
             $holidays[$r['holiday_date']] = $r['name'];
         }
         $leaves = Db::all("SELECT start_date, end_date FROM leaves WHERE employee_id = ? AND status = 'approved' AND start_date <= ? AND end_date >= ?", [$employeeId, $to, $from]);
+        $leaves = array_merge($leaves, Db::all("SELECT start_date, COALESCE(end_date, '9999-12-31') AS end_date FROM employee_suspensions WHERE employee_id = ? AND start_date <= ? AND COALESCE(end_date, '9999-12-31') >= ?", [$employeeId, $to, $from]));
         $times = [];
         $rangeStart = date('Y-m-d 00:00:00', strtotime($from) - 86400);
         $rangeEnd = date('Y-m-d 23:59:59', strtotime($to) + 2 * 86400);

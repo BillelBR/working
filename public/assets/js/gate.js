@@ -72,7 +72,7 @@
       t += n[1] / 1000;
     });
   }
-  var TONES = { ok: [[660, 110], [880, 160]], bad: [[240, 170], [190, 260]], warn: [[520, 140], [520, 140]] };
+  var TONES = { ok: [[660, 110], [880, 160]], bad: [[240, 170], [190, 260]], warn: [[520, 140], [520, 140]], stop: [[300, 200], [300, 200], [200, 380]] };
 
   function loadVoices() {
     if (!('speechSynthesis' in window)) { noVoice = true; return; }
@@ -102,7 +102,7 @@
     } catch (e) { /* ignore */ }
   }
   // recorded sentences (public/assets/audio/<language>/<name>.mp3): they work on every computer, with no voice installed
-  var CLIPS = ['ok_in', 'ok_out', 'unknown', 'duplicate', 'inactive', 'refused', 'test'];
+  var CLIPS = ['ok_in', 'ok_out', 'unknown', 'duplicate', 'inactive', 'suspended', 'left', 'refused', 'test'];
   var clips = {};
   function preloadClips() {
     CLIPS.forEach(function (k) {
@@ -127,7 +127,7 @@
   function feedback(kind, soundKey, text) {
     tone(TONES[kind] || TONES.warn);
     if (!soundKey) return;
-    window.setTimeout(function () { play(soundKey, text); }, kind === 'ok' ? 260 : 340);
+    window.setTimeout(function () { play(soundKey, text); }, kind === 'ok' ? 260 : (kind === 'stop' ? 800 : 340));
   }
 
   if ('speechSynthesis' in window) {
@@ -178,10 +178,11 @@
       else if (st === 'duplicate') { kind = 'warn'; ic = 'info'; title = res.name || res.message; sub = res.message; recent = { key: key, until: Date.now() + 20000 }; }
       else if (st === 'unknown') { unknownRun++; }
       else if (st === 'inactive') { kind = 'warn'; ic = 'alert'; title = res.name || ''; sub = res.message; }
+      else if (res.blocked) { kind = 'blocked'; ic = 'x'; title = res.name || ''; sub = res.message; recent = { key: key, until: Date.now() + 20000 }; }
       showResult(kind, title, sub, ic);
       root.setAttribute('data-last-status', st);
-      feedback(res.ok ? 'ok' : (kind === 'warn' ? 'warn' : 'bad'), res.sound || '', res.message);
-      return sleep(RESULT_MS);
+      feedback(res.ok ? 'ok' : (kind === 'blocked' ? 'stop' : (kind === 'warn' ? 'warn' : 'bad')), res.sound || '', res.message);
+      return sleep(res.blocked ? RESULT_MS + 2400 : RESULT_MS);        // a refusal stays longer on screen: the guard must see it
     }).then(function () {
       busy = false; motion.reset(); hits = []; faceSeen = 0; lastFaceBox = null; handFrames = []; handSides = [];
       idleResult();

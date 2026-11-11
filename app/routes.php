@@ -106,6 +106,8 @@ return static function (Router $r): void {
     $r->get('/kiosk', [ClockController::class, 'kiosk']);
     $r->get('/kiosk/token', [ClockController::class, 'token']);
 
+    $r->get('/logo', [SettingsController::class, 'logo'], $any);
+
     // settings, users, audit
     $r->get('/settings', [SettingsController::class, 'index'], $admin);
     $r->post('/settings/save', [SettingsController::class, 'save'], $admin);
