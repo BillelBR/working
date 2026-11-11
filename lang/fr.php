@@ -4,7 +4,7 @@ declare(strict_types=1);
 return [
     'app.name' => 'Pointage',
 
-    'nav.main' => 'Menu principal', 'nav.tools' => 'Outils', 'nav.admin' => 'Administration', 'nav.menu' => 'Menu', 'nav.language' => 'Langue', 'nav.theme' => 'Clair / sombre',
+    'nav.main' => 'Menu principal', 'nav.tools' => 'Outils', 'nav.admin' => 'Administration', 'nav.menu' => 'Menu', 'nav.more' => 'Plus', 'nav.language' => 'Langue', 'nav.theme' => 'Clair / sombre',
     'nav.dashboard' => 'Tableau de bord', 'nav.attendance' => 'Présences', 'nav.punches' => 'Pointages', 'nav.employees' => 'Employés', 'nav.shifts' => 'Horaires',
     'nav.leaves' => 'Congés', 'nav.holidays' => 'Jours fériés', 'nav.payroll' => 'Paiement des salaires', 'nav.reports' => 'Rapports', 'nav.devices' => 'Appareils',
     'nav.kiosk' => 'Écran d’entrée', 'nav.settings' => 'Paramètres', 'nav.users' => 'Utilisateurs', 'nav.audit' => 'Journal d’activité', 'nav.account' => 'Mon compte',

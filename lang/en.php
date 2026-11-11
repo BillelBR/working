@@ -6,7 +6,7 @@ return [
     'app.name' => 'Attendance',
 
     // navigation
-    'nav.main' => 'Main menu', 'nav.tools' => 'Tools', 'nav.admin' => 'Administration', 'nav.menu' => 'Menu', 'nav.language' => 'Language', 'nav.theme' => 'Light / dark',
+    'nav.main' => 'Main menu', 'nav.tools' => 'Tools', 'nav.admin' => 'Administration', 'nav.menu' => 'Menu', 'nav.more' => 'More', 'nav.language' => 'Language', 'nav.theme' => 'Light / dark',
     'nav.dashboard' => 'Dashboard', 'nav.attendance' => 'Attendance', 'nav.punches' => 'Punches', 'nav.employees' => 'Employees', 'nav.shifts' => 'Shifts',
     'nav.leaves' => 'Leaves', 'nav.holidays' => 'Holidays', 'nav.payroll' => 'Salary payments', 'nav.reports' => 'Reports', 'nav.devices' => 'Devices',
     'nav.kiosk' => 'Entrance screen', 'nav.settings' => 'Settings', 'nav.users' => 'Users', 'nav.audit' => 'Activity log', 'nav.account' => 'My account',

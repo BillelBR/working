@@ -4,7 +4,7 @@ declare(strict_types=1);
 return [
     'app.name' => 'الحضور',
 
-    'nav.main' => 'القائمة الرئيسية', 'nav.tools' => 'أدوات', 'nav.admin' => 'الإدارة', 'nav.menu' => 'القائمة', 'nav.language' => 'اللغة', 'nav.theme' => 'فاتح / داكن',
+    'nav.main' => 'القائمة الرئيسية', 'nav.tools' => 'أدوات', 'nav.admin' => 'الإدارة', 'nav.menu' => 'القائمة', 'nav.more' => 'المزيد', 'nav.language' => 'اللغة', 'nav.theme' => 'فاتح / داكن',
     'nav.dashboard' => 'لوحة التحكم', 'nav.attendance' => 'الحضور', 'nav.punches' => 'البصمات', 'nav.employees' => 'الموظفون', 'nav.shifts' => 'أوقات العمل',
     'nav.leaves' => 'العطل والإجازات', 'nav.holidays' => 'الأعياد الرسمية', 'nav.payroll' => 'دفع الأجور', 'nav.reports' => 'التقارير', 'nav.devices' => 'الأجهزة',
     'nav.kiosk' => 'شاشة المدخل', 'nav.settings' => 'الإعدادات', 'nav.users' => 'المستخدمون', 'nav.audit' => 'سجل النشاط', 'nav.account' => 'حسابي',

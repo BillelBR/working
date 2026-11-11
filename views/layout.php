@@ -40,8 +40,9 @@ $renderNav = static function (array $items) use ($active, $pendingLeaves): void 
 <html lang="<?= e(I18n::lang()) ?>" dir="<?= e(I18n::dir()) ?>">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#5b45f0">
 <title><?= e($title) ?> · <?= e(Settings::get('company_name')) ?></title>
 <link rel="icon" type="image/svg+xml" href="<?= e(asset('favicon.svg')) ?>">
 <script src="<?= e(asset('js/theme.js')) ?>"></script>
@@ -61,10 +62,15 @@ $renderNav = static function (array $items) use ($active, $pendingLeaves): void 
         <?php $renderNav($admin); ?>
       <?php endif; ?>
     </nav>
+    <div class="sheet-lang" aria-label="<?= e(t('nav.language')) ?>">
+      <?php foreach (I18n::LANGS as $code => $name) : ?>
+        <a href="<?= e(url('lang?l=' . $code . '&back=' . rawurlencode($backPath))) ?>" class="<?= I18n::lang() === $code ? 'on' : '' ?>" lang="<?= e($code) ?>"><?= e($name) ?></a>
+      <?php endforeach; ?>
+    </div>
   </aside>
   <div class="main">
     <header class="topbar">
-      <button type="button" class="btn icon-only ghost menu-btn" data-menu-toggle aria-label="<?= e(t('nav.menu')) ?>"><?= icon('menu') ?></button>
+      <a class="topbar-brand" href="<?= e(url('')) ?>"><span class="brand-mark"><?= icon('clock') ?></span><b><?= e(Settings::get('company_name')) ?></b></a>
       <button type="button" class="btn icon-only ghost collapse-btn" data-nav-collapse title="<?= e(t('nav.menu')) ?>" aria-label="<?= e(t('nav.menu')) ?>"><?= icon('menu') ?></button>
       <span class="spacer"></span>
       <span class="lang-switch" aria-label="<?= e(t('nav.language')) ?>">
@@ -84,6 +90,12 @@ $renderNav = static function (array $items) use ($active, $pendingLeaves): void 
     </main>
   </div>
 </div>
+<nav class="bottom-nav" aria-label="<?= e(t('nav.main')) ?>">
+  <?php foreach ($nav as [$key, $path, $ic, $label]) : if (!in_array($key, ['dashboard', 'attendance', 'employees', 'leaves'], true)) { continue; } ?>
+    <a href="<?= e(url($path)) ?>" class="<?= $active === $key ? 'active' : '' ?>"<?= $active === $key ? ' aria-current="page"' : '' ?>><?= icon($ic) ?><span><?= e(t($label)) ?></span><?= ($key === 'leaves' && $pendingLeaves > 0) ? '<i class="count">' . $pendingLeaves . '</i>' : '' ?></a>
+  <?php endforeach; ?>
+  <button type="button" data-menu-toggle aria-label="<?= e(t('nav.menu')) ?>"><?= icon('menu') ?><span><?= e(t('nav.more')) ?></span></button>
+</nav>
 <script src="<?= e(asset('js/app.js')) ?>" defer></script>
 </body>
 </html>

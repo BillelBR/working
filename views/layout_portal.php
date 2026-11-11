@@ -12,7 +12,8 @@ $backPath = '/' . ltrim(substr(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL
 <html lang="<?= e(I18n::lang()) ?>" dir="<?= e(I18n::dir()) ?>">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5b45f0">
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex">
 <title><?= e($title) ?> · <?= e(Settings::get('company_name')) ?></title>

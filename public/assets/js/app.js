@@ -27,13 +27,34 @@
   }
 
   // mobile menu
-  var menuBtn = $('[data-menu-toggle]');
-  if (menuBtn) {
-    menuBtn.addEventListener('click', function (ev) { ev.stopPropagation(); document.body.classList.toggle('nav-open'); });
-    document.addEventListener('click', function (ev) {
-      if (document.body.classList.contains('nav-open') && !ev.target.closest('.sidebar')) document.body.classList.remove('nav-open');
+  $$('[data-menu-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', function (ev) { ev.stopPropagation(); document.body.classList.toggle('nav-open'); });
+  });
+  document.addEventListener('click', function (ev) {
+    if (document.body.classList.contains('nav-open') && !ev.target.closest('.sidebar')) document.body.classList.remove('nav-open');
+  });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') document.body.classList.remove('nav-open'); });
+
+  // phones: tables become a list of cards; each cell carries the name of its column
+  $$('table.table:not(.sheet)').forEach(function (tb) {
+    var heads = $$('thead th', tb).map(function (th) { return th.textContent.trim(); });
+    if (!heads.length) return;
+    $$('tbody tr', tb).forEach(function (tr) {
+      var i = 0;
+      Array.prototype.forEach.call(tr.children, function (td) {
+        var span = parseInt(td.getAttribute('colspan') || '1', 10);
+        if (span === 1 && heads[i]) td.setAttribute('data-label', heads[i]);
+        if (td.querySelector('.person')) td.classList.add('lead');
+        else if (span === 1 && heads[i] && td.firstChild && !td.classList.contains('actions')) {
+          var cv = document.createElement('div'); cv.className = 'cv';
+          while (td.firstChild) cv.appendChild(td.firstChild);
+          td.appendChild(cv);
+        }
+        i += span;
+      });
     });
-  }
+    tb.classList.add('cards-m');
+  });
 
   // dialogs: <button data-dialog="id" data-fill='{"name":"value"}'> opens <dialog id="id"> and fills its fields
   function fill(dlg, data) {
