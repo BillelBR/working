@@ -49,6 +49,7 @@ $renderNav = static function (array $items) use ($active, $pendingLeaves): void 
 <link rel="icon" type="image/svg+xml" href="<?= e(asset('favicon.svg')) ?>">
 <script src="<?= e(asset('js/theme.js')) ?>"></script>
 <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset('css/pro.css')) ?>">
 </head>
 <body>
 <?php require ROOT . '/views/partials/icons.php'; ?>
@@ -99,5 +100,7 @@ $renderNav = static function (array $items) use ($active, $pendingLeaves): void 
   <button type="button" data-menu-toggle aria-label="<?= e(t('nav.menu')) ?>"><?= icon('menu') ?><span><?= e(t('nav.more')) ?></span></button>
 </nav>
 <script src="<?= e(asset('js/app.js')) ?>" defer></script>
+<script src="<?= e(asset('js/calendar.js')) ?>" defer></script>
+<script src="<?= e(asset('js/tables.js')) ?>" defer></script>
 </body>
 </html>

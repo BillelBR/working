@@ -38,6 +38,7 @@ final class Settings
         'gate_photo' => '1',            // keep the photo of every try (proof for HR)
         'gate_face_distance' => '0.50', // largest distance still accepted as the same face (smaller = stricter)
         'gate_hand_distance' => '0.035',
+        'gate_liveness' => '1',         // proof of life at the door: 0 = none, 1 = one random head turn, 2 = a turn to each side (hand: close and open it)
         'phone_country' => '213',       // country code put in front of local phone numbers for WhatsApp / SMS (213 = Algeria)
         'company_logo' => '',           // file name inside storage/logo/ (png, jpg or webp)
         'badge_color' => '#5b45f0',     // main colour of the printed badges

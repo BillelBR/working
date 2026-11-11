@@ -107,6 +107,7 @@ final class SettingsController
         if ($logo !== null) {
             $set['company_logo'] = $logo;
         }
+        $set['gate_liveness'] = (string) max(0, min(2, (int) post('gate_liveness', '1')));
         $set['clock_radius'] = (string) max(20, min(5000, (int) post('clock_radius', '150')));
         if ($set['clock_geo_enabled'] === '1' && ($set['clock_lat'] === '' || $set['clock_lng'] === '')) {
             $errors[] = t('settings.err_gps_needed');

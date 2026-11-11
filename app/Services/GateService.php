@@ -164,6 +164,22 @@ final class GateService
         return (int) Db::val("SELECT id FROM devices WHERE serial = 'gate-camera'");
     }
 
+    /** 0 = no proof of life, 1 = one random head turn, 2 = a turn to each side. */
+    public static function livenessLevel(): int
+    {
+        return max(0, min(2, Settings::int('gate_liveness', 1)));
+    }
+
+    /** The page reports that the proof of life failed (a photo, or nobody moved): kept with the photo, no punch, nobody is named. */
+    public static function failLiveness(string $method, ?string $photoDataUrl, ?int $userId): array
+    {
+        if (!in_array($method, ['face', 'hand'], true) || !self::enabled($method)) {
+            return ['ok' => false, 'status' => 'disabled'];
+        }
+        self::log($method, 'notlive', null, null, self::savePhoto($photoDataUrl, 0), $userId, 0);
+        return ['ok' => false, 'status' => 'notlive'];
+    }
+
     public static function enabled(string $method): bool
     {
         return Settings::bool('gate_enabled') && Settings::bool('gate_' . $method);
@@ -173,13 +189,17 @@ final class GateService
      * @param array{code?:string, vec?:mixed, side?:string} $in
      * @return array{ok:bool, status:string, name?:string, first?:string, direction?:string, time?:string, again?:string, score?:float, reason?:string}
      */
-    public static function process(string $method, array $in, string $mode, ?string $photoDataUrl, ?int $userId): array
+    public static function process(string $method, array $in, string $mode, ?string $photoDataUrl, ?int $userId, bool $live = false): array
     {
         if (!in_array($method, ['qr', 'face', 'hand'], true) || !self::enabled($method)) {
             return ['ok' => false, 'status' => 'disabled'];
         }
         // a brake: a door sees a few failures at most; hundreds in a few minutes is somebody (or something) guessing
-        if ($userId !== null && (int) Db::val("SELECT COUNT(*) FROM gate_log WHERE user_id = ? AND result = 'unknown' AND at >= ?", [$userId, date('Y-m-d H:i:s', time() - 300)]) >= 40) {
+        if ($userId !== null && (int) Db::val("SELECT COUNT(*) FROM gate_log WHERE user_id = ? AND result IN ('unknown', 'notlive') AND at >= ?", [$userId, date('Y-m-d H:i:s', time() - 300)]) >= 40) {
+            return ['ok' => false, 'status' => 'refused'];
+        }
+        // a face or a hand is accepted only after the proof of life (the page does it; an old page without it is refused)
+        if ($method !== 'qr' && self::livenessLevel() > 0 && !$live) {
             return ['ok' => false, 'status' => 'refused'];
         }
         $emp = null;
@@ -203,13 +223,13 @@ final class GateService
 
         $photo = self::savePhoto($photoDataUrl, $emp ? (int) $emp['id'] : 0);
         if ($emp === null) {
-            self::log($method, 'unknown', null, $score, $photo, $userId);
+            self::log($method, 'unknown', null, $score, $photo, $userId, $method === 'qr' ? null : (int) $live);
             return ['ok' => false, 'status' => 'unknown', 'score' => $score];
         }
         $name = trim($emp['first_name'] . ' ' . $emp['last_name']);
         if ($emp['status'] !== 'active') {                     // suspended or left: no punch, a clear answer, and a trace (with the photo) for HR
             $why = $emp['status'] === 'suspended' ? 'suspended' : 'left';
-            self::log($method, $why, (int) $emp['id'], $score, $photo, $userId);
+            self::log($method, $why, (int) $emp['id'], $score, $photo, $userId, $method === 'qr' ? null : (int) $live);
             return ['ok' => false, 'status' => $why, 'name' => $name, 'first' => $emp['first_name']];
         }
 
@@ -217,7 +237,7 @@ final class GateService
         $dedupe = Settings::int('dedupe_minutes', 5);
         $last = Db::one('SELECT punched_at, direction FROM punches WHERE employee_id = ? AND punched_at >= ? ORDER BY punched_at DESC LIMIT 1', [$emp['id'], date('Y-m-d H:i:s', $now - 18 * 3600)]);
         if ($last && $now - strtotime($last['punched_at']) < $dedupe * 60) {
-            self::log($method, 'duplicate', (int) $emp['id'], $score, null, $userId);
+            self::log($method, 'duplicate', (int) $emp['id'], $score, null, $userId, $method === 'qr' ? null : (int) $live);
             self::dropPhoto($photo);
             return ['ok' => false, 'status' => 'duplicate', 'name' => $name, 'first' => $emp['first_name'], 'again' => date('H:i', strtotime($last['punched_at']))];
         }
@@ -235,7 +255,7 @@ final class GateService
             self::dropPhoto($photo);
             return ['ok' => false, 'status' => 'duplicate', 'name' => $name, 'first' => $emp['first_name'], 'again' => date('H:i', $now)];
         }
-        self::log($method, 'ok', (int) $emp['id'], $score, $photo, $userId);
+        self::log($method, 'ok', (int) $emp['id'], $score, $photo, $userId, $method === 'qr' ? null : (int) $live);
         return ['ok' => true, 'status' => 'ok', 'name' => $name, 'first' => $emp['first_name'], 'direction' => $direction, 'time' => date('H:i', $now), 'score' => $score];
     }
 
@@ -246,10 +266,13 @@ final class GateService
      * @param list<mixed> $vectors
      * @return array{ok:bool, error?:string, other?:string, saved?:int}
      */
-    public static function enroll(int $employeeId, string $kind, array $vectors, ?string $side, ?int $userId): array
+    public static function enroll(int $employeeId, string $kind, array $vectors, ?string $side, ?int $userId, bool $live = false): array
     {
         if (!in_array($kind, ['face', 'hand'], true)) {
             return ['ok' => false, 'error' => 'gate.err_bad_data'];
+        }
+        if (!$live && self::livenessLevel() > 0) {                // a template must come from a live person, not from a photo
+            return ['ok' => false, 'error' => 'gate.err_not_live'];
         }
         $len = $kind === 'face' ? self::FACE_LEN : self::HAND_LEN;
         $clean = [];
@@ -279,18 +302,18 @@ final class GateService
         }
         Db::exec('DELETE FROM biometrics WHERE employee_id = ? AND kind = ?', [$employeeId, $kind]);
         foreach ($clean as $v) {
-            Db::exec('INSERT INTO biometrics (employee_id, kind, side, vec, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-                [$employeeId, $kind, $side, json_encode(array_map(static fn (float $x): float => round($x, 5), $v)), $userId, date('Y-m-d H:i:s')]);
+            Db::exec('INSERT INTO biometrics (employee_id, kind, side, vec, live, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                [$employeeId, $kind, $side, json_encode(array_map(static fn (float $x): float => round($x, 5), $v)), (int) $live, $userId, date('Y-m-d H:i:s')]);
         }
         return ['ok' => true, 'saved' => count($clean)];
     }
 
     // ---- log and photos ---------------------------------------------------------------------------
 
-    private static function log(string $method, string $result, ?int $empId, ?float $score, ?string $photo, ?int $userId): void
+    private static function log(string $method, string $result, ?int $empId, ?float $score, ?string $photo, ?int $userId, ?int $live = null): void
     {
-        Db::exec('INSERT INTO gate_log (at, method, result, employee_id, score, photo, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [date('Y-m-d H:i:s'), $method, $result, $empId, $score, $photo, $userId]);
+        Db::exec('INSERT INTO gate_log (at, method, result, employee_id, score, photo, live, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [date('Y-m-d H:i:s'), $method, $result, $empId, $score, $photo, $live, $userId]);
         self::prune();
     }
 

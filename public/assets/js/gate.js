@@ -102,7 +102,7 @@
     } catch (e) { /* ignore */ }
   }
   // recorded sentences (public/assets/audio/<language>/<name>.mp3): they work on every computer, with no voice installed
-  var CLIPS = ['ok_in', 'ok_out', 'unknown', 'duplicate', 'inactive', 'suspended', 'left', 'refused', 'test'];
+  var CLIPS = ['ok_in', 'ok_out', 'unknown', 'duplicate', 'inactive', 'suspended', 'left', 'refused', 'test', 'notlive', 'turn_left', 'turn_right', 'look_straight', 'close_hand', 'open_hand'];
   var clips = {};
   function preloadClips() {
     CLIPS.forEach(function (k) {
@@ -176,7 +176,7 @@
       var kind = 'bad', ic = 'x', title = res.message, sub = '';
       if (res.ok) { kind = res.direction === 'in' ? 'in' : 'out'; ic = 'check'; title = res.name; sub = res.message + ' · ' + res.time; addRecent(res); unknownRun = 0; recent = { key: key, until: Date.now() + 20000 }; }
       else if (st === 'duplicate') { kind = 'warn'; ic = 'info'; title = res.name || res.message; sub = res.message; recent = { key: key, until: Date.now() + 20000 }; }
-      else if (st === 'unknown') { unknownRun++; }
+      else if (st === 'unknown' || st === 'notlive') { unknownRun++; }
       else if (st === 'inactive') { kind = 'warn'; ic = 'alert'; title = res.name || ''; sub = res.message; }
       else if (res.blocked) { kind = 'blocked'; ic = 'x'; title = res.name || ''; sub = res.message; recent = { key: key, until: Date.now() + 20000 }; }
       showResult(kind, title, sub, ic);
@@ -188,6 +188,64 @@
       idleResult();
       if (unknownRun >= 3) { unknownRun = 0; coolUntil = Date.now() + 8000; }      // someone keeps failing: stop talking for a moment
       setState('idle');
+    });
+  }
+
+  // ---- proof of life -------------------------------------------------------------------------
+
+  var lastPromptKey = '', lastPromptAt = 0;
+  function prompt(step) {
+    var key = step.kind === 'turn' ? (step.dir === 'right' ? 'turn_right' : 'turn_left') : (step.kind === 'close' ? 'close_hand' : (step.kind === 'open' ? 'open_hand' : 'look_straight'));
+    var arrow = step.kind === 'turn' ? (step.dir === 'right' ? '  \u2192' : '\u2190  ') : '';
+    hintEl.className = 'gate-hint live';
+    hintEl.textContent = arrow && step.dir === 'left' ? arrow + S[key] : S[key] + arrow;
+    hintEl.hidden = false;
+    var now = Date.now();
+    if (key !== lastPromptKey || now - lastPromptAt > 3000) { lastPromptKey = key; lastPromptAt = now; play(key, S[key]); }
+  }
+  function liveEnd() { hintEl.className = 'gate-hint'; hint(''); lastPromptKey = ''; }
+  function turnsFor(level) { var t = Math.random() < 0.5 ? ['right', 'left'] : ['left', 'right']; return t.slice(0, Math.max(1, Math.min(2, level))); }
+
+  /** A face was recognised from a still look: the person must now prove being alive, and the same person must come back to look straight. */
+  function liveFace(vec1) {
+    busy = true; hint('');
+    setState('busy', S.live_check);
+    return Bio.liveFace(video, turnsFor(flags.liveness), prompt).then(function (r) {
+      liveEnd();
+      if (!r.ok) return decide('face', { fail: 'notlive' }, 'live');
+      var vecs = [];
+      var grab = function (i) {
+        if (i >= 3) return Promise.resolve();
+        return Bio.faceVector(video).then(function (v) { if (v && v.straight) vecs.push(v.vec); return grab(i + 1); });
+      };
+      return grab(0).then(function () {
+        // the face that comes back must be the face that was recognised (nobody swaps during the turn)
+        if (vecs.length < 2 || Bio.distance(vec1, Bio.mean(vecs)) > 0.45) return decide('face', { fail: 'notlive' }, 'live');
+        var vec = Bio.mean([vec1, Bio.mean(vecs)]);
+        return decide('face', { vec: JSON.stringify(vec), live: '1' }, 'face:' + Date.now());
+      });
+    });
+  }
+
+  function liveHand(side) {
+    busy = true; hint('');
+    setState('busy', S.live_check);
+    return Bio.liveHand(video, prompt).then(function (r) {
+      liveEnd();
+      if (!r.ok) return decide('hand', { fail: 'notlive' }, 'live');
+      var frames = [], tries = 0;
+      return new Promise(function (resolve) {
+        (function step() {
+          var h = Bio.findHand(video);
+          if (h && h.features && h.open && h.flat) frames.push(h.features);
+          if (frames.length >= HAND_FRAMES) return resolve(true);
+          if (++tries > 120) return resolve(false);
+          window.setTimeout(step, 60);
+        })();
+      }).then(function (ok) {
+        if (!ok) return decide('hand', { fail: 'notlive' }, 'live');
+        return decide('hand', { vec: JSON.stringify(Bio.median(frames)), side: side, live: '1' }, 'hand');
+      });
     });
   }
 
@@ -233,7 +291,7 @@
             var side = left > handSides.length / 2 ? 'left' : 'right';
             handFrames = []; handSides = [];
             if (suppressed('hand')) return Promise.resolve();
-            return decide('hand', { vec: JSON.stringify(feat), side: side }, 'hand');
+            return flags.liveness > 0 ? liveHand(side) : decide('hand', { vec: JSON.stringify(feat), side: side }, 'hand');
           }
           return Promise.resolve();
         }
@@ -262,7 +320,8 @@
           faceSeen = 0;
           var vec = Bio.mean(vecs);
           if (recent && recent.key.indexOf('face:') === 0 && Date.now() < recent.until && Bio.distance(vec, recent.vec) < 0.4) return;
-          return decide('face', { vec: JSON.stringify(vec) }, 'face:' + Date.now()).then(function () {
+          var go = flags.liveness > 0 ? liveFace(vec) : decide('face', { vec: JSON.stringify(vec) }, 'face:' + Date.now());
+          return go.then(function () {
             if (recent) { recent.vec = vec; recent.key = 'face:same'; }
           });
         });
@@ -282,7 +341,7 @@
       window.setTimeout(loop, 140);
       return;
     }
-    scanOnce().catch(function () { /* one bad frame: carry on */ }).then(function () {
+    scanOnce().catch(function (err) { if (window.console) console.error('gate scan:', err && err.message ? err.message : err); }).then(function () {
       if (!busy && Date.now() - lastSign > ACTIVE_MS) { drawBox(null); hint(''); motion.reset(); setState('idle'); }
       window.setTimeout(loop, 25);
     });

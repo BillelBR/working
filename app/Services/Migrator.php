@@ -13,7 +13,7 @@ use App\Core\Settings;
  */
 final class Migrator
 {
-    public const LATEST = 5;
+    public const LATEST = 6;
 
     public static function run(): void
     {
@@ -41,6 +41,17 @@ final class Migrator
     private static function hasIndex(string $table, string $index): bool
     {
         return (int) Db::val('SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?', [$table, $index]) > 0;
+    }
+
+    /** 6: proof of life (a photo held in front of the camera must not work). */
+    private static function step6(): void
+    {
+        if (!self::hasColumn('biometrics', 'live')) {
+            Db::pdo()->exec('ALTER TABLE biometrics ADD COLUMN live TINYINT(1) NOT NULL DEFAULT 0 AFTER vec');
+        }
+        if (!self::hasColumn('gate_log', 'live')) {
+            Db::pdo()->exec('ALTER TABLE gate_log ADD COLUMN live TINYINT(1) NULL AFTER photo');
+        }
     }
 
     /** 5: when a badge was printed (to fill A4 sheets without waste) and the temporary PIN of an access message. */

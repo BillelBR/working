@@ -230,6 +230,7 @@ CREATE TABLE IF NOT EXISTS biometrics (
   kind ENUM('face','hand') NOT NULL,
   side VARCHAR(5) NULL,                                 -- hand: left or right
   vec TEXT NOT NULL,                                    -- JSON list of numbers
+  live TINYINT(1) NOT NULL DEFAULT 0,                   -- 1 = recorded while the person passed the proof-of-life challenge (turn the head / close the hand)
   created_by INT UNSIGNED NULL,
   created_at DATETIME NOT NULL,
   KEY ix_bio_emp (employee_id, kind),
@@ -245,6 +246,7 @@ CREATE TABLE IF NOT EXISTS gate_log (
   employee_id INT UNSIGNED NULL,
   score DECIMAL(6,4) NULL,                              -- distance to the best template (smaller = closer)
   photo VARCHAR(80) NULL,
+  live TINYINT(1) NULL,                                 -- 1 = the proof-of-life challenge was passed for this try
   user_id INT UNSIGNED NULL,
   KEY ix_gate_time (at),
   KEY ix_gate_emp (employee_id, at)

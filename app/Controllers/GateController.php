@@ -21,7 +21,8 @@ final class GateController
     {
         $keys = ['disabled', 'refused', 'net', 'wait', 'idle', 'scanning', 'show_hand', 'face_far',
             'loading', 'models_fail', 'cam_denied', 'cam_none', 'cam_busy', 'cam_insecure', 'no_voice', 'start', 'start_hint', 'test_voice', 'voice_test',
-            'mode_auto', 'mode_in', 'mode_out', 'camera', 'fullscreen', 'recent', 'nobody', 'qr', 'face', 'hand', 'in', 'out', 'sound', 'session_end'];
+            'mode_auto', 'mode_in', 'mode_out', 'camera', 'fullscreen', 'recent', 'nobody', 'qr', 'face', 'hand', 'in', 'out', 'sound', 'session_end',
+            'turn_left', 'turn_right', 'look_straight', 'close_hand', 'open_hand', 'live_check', 'live_failed', 'live_ok', 'hold_still'];
         $out = [];
         foreach ($keys as $k) {
             $out[$k] = t('gate.s_' . $k);
@@ -41,7 +42,7 @@ final class GateController
             'lang' => I18n::lang(), 'speech' => self::SPEECH[I18n::lang()] ?? 'en-US', 'recent' => $recent,
             'cfg' => [
                 'qr' => GateService::enabled('qr'), 'face' => GateService::enabled('face'), 'hand' => GateService::enabled('hand'),
-                'speak' => Settings::bool('gate_speak'), 'photo' => Settings::bool('gate_photo'), 'enabled' => Settings::bool('gate_enabled'),
+                'speak' => Settings::bool('gate_speak'), 'liveness' => GateService::livenessLevel(), 'photo' => Settings::bool('gate_photo'), 'enabled' => Settings::bool('gate_enabled'),
             ],
             'canManage' => Auth::is('admin', 'hr'), 'isGuard' => Auth::is('guard'),
         ], 'layout_gate');
@@ -53,11 +54,15 @@ final class GateController
         $in = ['code' => (string) ($_POST['code'] ?? ''), 'side' => post('side')];
         $vec = json_decode((string) ($_POST['vec'] ?? ''), true);
         $in['vec'] = is_array($vec) ? $vec : null;
-        $res = GateService::process($method, $in, post('mode', 'auto'), (string) ($_POST['photo'] ?? ''), Auth::id());
+        if (post('fail') === 'notlive') {
+            $res = GateService::failLiveness($method, (string) ($_POST['photo'] ?? ''), Auth::id());
+        } else {
+            $res = GateService::process($method, $in, post('mode', 'auto'), (string) ($_POST['photo'] ?? ''), Auth::id(), post('live') === '1');
+        }
         unset($res['score'], $res['reason']);              // the distance helps whoever tries to forge a face, and the HR note is private
         $vars = ['name' => $res['name'] ?? '', 'first' => $res['first'] ?? '', 'time' => $res['again'] ?? ($res['time'] ?? '')];
         $key = $res['ok'] ? ($res['direction'] === 'in' ? 'ok_in' : 'ok_out') : $res['status'];
-        json_out($res + ['message' => t('gate.say_' . $key, $vars), 'sound' => $key, 'blocked' => in_array($res['status'], ['suspended', 'left'], true)], $res['ok'] || in_array($res['status'], ['unknown', 'duplicate', 'inactive', 'suspended', 'left'], true) ? 200 : 422);
+        json_out($res + ['message' => t('gate.say_' . $key, $vars), 'sound' => $key, 'blocked' => in_array($res['status'], ['suspended', 'left'], true)], $res['ok'] || in_array($res['status'], ['unknown', 'duplicate', 'inactive', 'suspended', 'left', 'notlive'], true) ? 200 : 422);
     }
 
     // ---- enrolment ------------------------------------------------------------------------------
@@ -72,8 +77,26 @@ final class GateController
         $count = static fn (string $k): int => (int) Db::val('SELECT COUNT(*) FROM biometrics WHERE employee_id = ? AND kind = ?', [$id, $k]);
         View::render('gate/enroll', [
             'title' => t('gate.enroll_title'), 'active' => 'employees', 'e' => $e, 'payload' => GateService::badgePayload($e), 'faces' => $count('face'), 'hands' => $count('hand'),
+            'facesLive' => (int) Db::val("SELECT COALESCE(MIN(live), 0) FROM biometrics WHERE employee_id = ? AND kind = 'face'", [$id]) === 1,
+            'handsLive' => (int) Db::val("SELECT COALESCE(MIN(live), 0) FROM biometrics WHERE employee_id = ? AND kind = 'hand'", [$id]) === 1,
             'handSide' => (string) Db::val("SELECT side FROM biometrics WHERE employee_id = ? AND kind = 'hand' LIMIT 1", [$id]),
             'strings' => self::strings(), 'handOn' => Settings::bool('gate_hand'),
+        ]);
+    }
+
+    /** After a new employee is created: what is left to do (access message, face with proof of life, hand, badge), one step at a time. */
+    public static function welcome(): void
+    {
+        $id = (int) qs('id');
+        $e = Db::one('SELECT id, code, first_name, last_name, position, status, pin_hash, pin_temp, badge_printed_at, phone FROM employees WHERE id = ?', [$id]);
+        if (!$e) {
+            redirect('employees');
+        }
+        $bio = static fn (string $k): array => Db::one('SELECT COUNT(*) AS n, COALESCE(MIN(live), 0) AS live FROM biometrics WHERE employee_id = ? AND kind = ?', [$id, $k]) ?? ['n' => 0, 'live' => 0];
+        View::render('employees/welcome', [
+            'title' => t('welcome.title', ['name' => person_name($e)]), 'active' => 'employees', 'e' => $e, 'face' => $bio('face'), 'hand' => $bio('hand'),
+            'handOn' => Settings::bool('gate_hand'), 'faceOn' => Settings::bool('gate_face'), 'qrOn' => Settings::bool('gate_qr'),
+            'recentPin' => \App\Services\AccessService::recentPin($id) !== null, 'portal' => Settings::bool('portal_enabled'),
         ]);
     }
 
@@ -84,11 +107,11 @@ final class GateController
             json_out(['ok' => false, 'message' => t('gate.err_consent')], 422);
         }
         $vectors = json_decode((string) ($_POST['vectors'] ?? ''), true);
-        $res = GateService::enroll($id, post('kind'), is_array($vectors) ? $vectors : [], post('side'), Auth::id());
+        $res = GateService::enroll($id, post('kind'), is_array($vectors) ? $vectors : [], post('side'), Auth::id(), post('live') === '1');
         if (!$res['ok']) {
             json_out(['ok' => false, 'message' => t($res['error'], ['name' => $res['other'] ?? ''])], 422);
         }
-        Audit::log('biometric.enroll', 'employee', $id, ['kind' => post('kind'), 'samples' => $res['saved']]);
+        Audit::log('biometric.enroll', 'employee', $id, ['kind' => post('kind'), 'samples' => $res['saved'], 'live' => post('live') === '1']);
         json_out(['ok' => true, 'saved' => $res['saved'], 'message' => t('gate.enrolled', ['n' => $res['saved']])]);
     }
 
@@ -205,7 +228,7 @@ final class GateController
         $f = qs('r');
         $rows = Db::all(
             'SELECT g.*, e.first_name, e.last_name FROM gate_log g LEFT JOIN employees e ON e.id = g.employee_id'
-            . ($f === 'blocked' ? " WHERE g.result IN ('suspended', 'left')" : (in_array($f, ['ok', 'unknown', 'duplicate', 'inactive', 'suspended', 'left'], true) ? ' WHERE g.result = ' . Db::pdo()->quote($f) : '')) . ' ORDER BY g.id DESC LIMIT 200'
+            . ($f === 'blocked' ? " WHERE g.result IN ('suspended', 'left')" : (in_array($f, ['ok', 'unknown', 'duplicate', 'inactive', 'suspended', 'left', 'notlive'], true) ? ' WHERE g.result = ' . Db::pdo()->quote($f) : '')) . ' ORDER BY g.id DESC LIMIT 200'
         );
         View::render('gate/log', ['title' => t('gate.log_title'), 'active' => 'gatelog', 'rows' => $rows, 'f' => $f]);
     }

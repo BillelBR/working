@@ -1,4 +1,4 @@
-<?php /** @var array $e @var string $payload @var int $faces @var int $hands @var string $handSide @var array $strings @var bool $handOn */
+<?php /** @var array $e @var string $payload @var bool $facesLive @var bool $handsLive @var int $faces @var int $hands @var string $handSide @var array $strings @var bool $handOn */
 use App\Core\Csrf;
 
 $conf = [
@@ -6,7 +6,7 @@ $conf = [
     's' => $strings + [
         'e_start' => t('gate.e_start'), 'e_face_go' => t('gate.e_face_go'), 'e_hand_go' => t('gate.e_hand_go'), 'e_turn' => t('gate.e_turn'), 'e_straight' => t('gate.e_straight'),
         'e_closer' => t('gate.e_closer'), 'e_steady' => t('gate.e_steady'), 'e_palm' => t('gate.e_palm'), 'e_saving' => t('gate.e_saving'), 'e_consent' => t('gate.err_consent'),
-        'e_sample' => t('gate.e_sample'), 'e_noface' => t('gate.e_noface'),
+        'e_sample' => t('gate.e_sample'), 'e_notlive' => t('gate.e_notlive'), 'e_live_badge' => t('gate.e_live_badge'), 'e_noface' => t('gate.e_noface'),
     ],
 ];
 ?>
@@ -27,13 +27,14 @@ $conf = [
     </div>
     <div class="enroll-dots" id="e-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <div class="flash" id="e-msg" role="status" hidden></div>
+    <a class="btn primary" id="e-next" href="<?= e(url('employees/welcome?id=' . (int) $e['id'])) ?>" hidden><?= icon('check') ?> <?= e(t('welcome.back_to_list')) ?></a>
   </section>
 
   <section class="card card-pad stack">
     <h2><?= icon('shield') ?> <?= e(t('gate.e_saved')) ?></h2>
     <dl class="kv">
-      <dt><?= icon('face') ?> <?= e(t('gate.s_face')) ?></dt><dd id="e-faces"><?= $faces > 0 ? badge('ok', t('gate.e_samples', ['n' => $faces])) : badge('', t('gate.e_none')) ?></dd>
-      <?php if ($handOn || $hands > 0) : ?><dt><?= icon('hand') ?> <?= e(t('gate.s_hand')) ?></dt><dd id="e-hands"><?= $hands > 0 ? badge('ok', t('gate.e_samples', ['n' => $hands]) . ($handSide !== '' ? ' · ' . t('gate.side_' . $handSide) : '')) : badge('', t('gate.e_none')) ?></dd><?php endif; ?>
+      <dt><?= icon('face') ?> <?= e(t('gate.s_face')) ?></dt><dd id="e-faces"><?= $faces > 0 ? badge('ok', t('gate.e_samples', ['n' => $faces])) . ' ' . ($facesLive ? badge('primary', t('gate.e_live_badge')) : badge('warn', t('gate.e_not_verified'))) : badge('', t('gate.e_none')) ?></dd>
+      <?php if ($handOn || $hands > 0) : ?><dt><?= icon('hand') ?> <?= e(t('gate.s_hand')) ?></dt><dd id="e-hands"><?= $hands > 0 ? badge('ok', t('gate.e_samples', ['n' => $hands]) . ($handSide !== '' ? ' · ' . t('gate.side_' . $handSide) : '')) . ' ' . ($handsLive ? badge('primary', t('gate.e_live_badge')) : badge('warn', t('gate.e_not_verified'))) : badge('', t('gate.e_none')) ?></dd><?php endif; ?>
     </dl>
     <p class="muted" style="margin:0"><small><?= icon('info') ?> <?= e(t('gate.e_privacy')) ?></small></p>
     <?php if ($faces + $hands > 0) : ?>

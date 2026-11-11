@@ -20,6 +20,7 @@ $backPath = '/' . ltrim(substr(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL
 <link rel="icon" type="image/svg+xml" href="<?= e(asset('favicon.svg')) ?>">
 <script src="<?= e(asset('js/theme.js')) ?>"></script>
 <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset('css/pro.css')) ?>">
 </head>
 <body class="portal">
 <?php require ROOT . '/views/partials/icons.php'; ?>
@@ -48,5 +49,7 @@ $backPath = '/' . ltrim(substr(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL
   <?= $content ?>
 </main>
 <script src="<?= e(asset('js/app.js')) ?>" defer></script>
+<script src="<?= e(asset('js/calendar.js')) ?>" defer></script>
+<script src="<?= e(asset('js/tables.js')) ?>" defer></script>
 </body>
 </html>

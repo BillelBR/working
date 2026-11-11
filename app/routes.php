@@ -55,6 +55,7 @@ return static function (Router $r): void {
     $r->post('/gate/punch', [GateController::class, 'punch'], $gate);
     $r->get('/gate/log', [GateController::class, 'log'], ['roles' => ['admin', 'hr']]);
     $r->get('/gate/photo', [GateController::class, 'photo'], ['roles' => ['admin', 'hr']]);
+    $r->get('/employees/welcome', [GateController::class, 'welcome'], ['roles' => ['admin', 'hr']]);
     $r->get('/employees/biometrics', [GateController::class, 'enrollPage'], ['roles' => ['admin', 'hr']]);
     $r->post('/employees/biometrics/save', [GateController::class, 'enrollSave'], ['roles' => ['admin', 'hr']]);
     $r->post('/employees/biometrics/delete', [GateController::class, 'enrollDelete'], ['roles' => ['admin', 'hr']]);

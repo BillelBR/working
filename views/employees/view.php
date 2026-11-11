@@ -35,6 +35,7 @@
       <input class="input num" name="pin" inputmode="numeric" pattern="\d{6,8}" maxlength="8" placeholder="<?= e(t('employees.pin_new')) ?>" autocomplete="new-password" style="flex:1;min-width:140px" required dir="ltr">
       <button class="btn" type="submit"><?= icon('key') ?> <?= e(t('employees.pin_set_btn')) ?></button>
     </form>
+    <a class="btn" href="<?= e(url('employees/welcome?id=' . (int) $e['id'])) ?>"><?= icon('check') ?> <?= e(t('welcome.open_checklist')) ?></a>
     <?php if ($e['status'] === 'active') : ?>
     <form method="post" action="<?= e(url('employees/access/send')) ?>"<?= $e['pin_hash'] ? ' data-confirm="' . e(t('access.confirm_new')) . '"' : '' ?>>
       <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $e['id'] ?>">

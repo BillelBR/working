@@ -147,8 +147,11 @@ final class EmployeeController
         AttendanceService::recalcRange($id, date('Y-m-d', strtotime('-35 days')), date('Y-m-d'));
         $isNew = $isNew ?? false;
         flash('ok', t('employees.saved'));
-        if ($isNew && $pin === '' && \App\Core\Settings::bool('portal_enabled') && \App\Services\AccessService::issue($id) !== null) {
-            redirect('employees/access/message?id=' . $id);
+        if ($isNew) {
+            if ($pin === '' && \App\Core\Settings::bool('portal_enabled')) {
+                \App\Services\AccessService::issue($id);
+            }
+            redirect('employees/welcome?id=' . $id);
         }
         redirect('employees/view?id=' . $id);
     }

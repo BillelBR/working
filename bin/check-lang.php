@@ -77,8 +77,10 @@ $families = [
     'install.err_' => ['done', 'dbname', 'company', 'user', 'password', 'match', 'connect', 'exists', 'failed'],
     'import.err_' => ['upload', 'empty', 'columns', 'nothing'], 'error.' => [403, 404, 419, 500],
     'gate.s_' => ['disabled', 'refused', 'net', 'wait', 'idle', 'scanning', 'show_hand', 'face_far', 'loading', 'models_fail', 'cam_denied', 'cam_none', 'cam_busy', 'cam_insecure', 'no_voice', 'start', 'start_hint', 'test_voice', 'voice_test',
-        'mode_auto', 'mode_in', 'mode_out', 'camera', 'fullscreen', 'recent', 'nobody', 'qr', 'face', 'hand', 'in', 'out', 'sound', 'session_end'],
-    'gate.say_' => ['ok_in', 'ok_out', 'unknown', 'duplicate', 'inactive', 'suspended', 'left', 'disabled', 'refused'], 'gate.r_' => ['ok', 'unknown', 'duplicate', 'inactive', 'suspended', 'left', 'blocked'], 'gate.side_' => ['left', 'right'],
+        'mode_auto', 'mode_in', 'mode_out', 'camera', 'fullscreen', 'recent', 'nobody', 'qr', 'face', 'hand', 'in', 'out', 'sound', 'session_end',
+        'turn_left', 'turn_right', 'look_straight', 'close_hand', 'open_hand', 'live_check', 'live_failed', 'live_ok', 'hold_still'],
+    'gate.say_' => ['ok_in', 'ok_out', 'unknown', 'duplicate', 'inactive', 'suspended', 'left', 'notlive', 'disabled', 'refused'], 'gate.r_' => ['ok', 'unknown', 'duplicate', 'inactive', 'suspended', 'left', 'blocked', 'notlive'], 'gate.side_' => ['left', 'right'],
+    'month.' => range(1, 12), 'wd.s.' => range(0, 6),
     'holiday.' => ['new_year', 'yennayer', 'labour', 'independence', 'revolution'],
 ];
 foreach ($families as $prefix => $items) {
