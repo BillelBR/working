@@ -17,6 +17,15 @@
     });
   }
 
+  // collapse the sidebar to icons only (desktop); the choice is kept on the device
+  var collapseBtn = $('[data-nav-collapse]');
+  if (collapseBtn) {
+    collapseBtn.addEventListener('click', function () {
+      var mini = document.documentElement.classList.toggle('nav-mini');
+      try { localStorage.setItem('wk_nav', mini ? 'mini' : 'full'); } catch (e) { /* ignore */ }
+    });
+  }
+
   // mobile menu
   var menuBtn = $('[data-menu-toggle]');
   if (menuBtn) {

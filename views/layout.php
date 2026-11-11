@@ -33,7 +33,7 @@ $pendingLeaves = \App\Services\LeaveService::pendingCount();
 $renderNav = static function (array $items) use ($active, $pendingLeaves): void {
     foreach ($items as [$key, $path, $icon, $label]) {
         $count = ($key === 'leaves' && $pendingLeaves > 0) ? '<span class="count" title="' . e(t('leaves.pending_title', ['n' => $pendingLeaves])) . '">' . $pendingLeaves . '</span>' : '';
-        echo '<a href="' . e(url($path)) . '" class="' . ($active === $key ? 'active' : '') . '"' . ($active === $key ? ' aria-current="page"' : '') . '>' . icon($icon) . '<span>' . e(t($label)) . '</span>' . $count . '</a>';
+        echo '<a href="' . e(url($path)) . '" title="' . e(t($label)) . '" class="' . ($active === $key ? 'active' : '') . '"' . ($active === $key ? ' aria-current="page"' : '') . '>' . icon($icon) . '<span>' . e(t($label)) . '</span>' . $count . '</a>';
     }
 };
 ?><!doctype html>
@@ -65,6 +65,7 @@ $renderNav = static function (array $items) use ($active, $pendingLeaves): void 
   <div class="main">
     <header class="topbar">
       <button type="button" class="btn icon-only ghost menu-btn" data-menu-toggle aria-label="<?= e(t('nav.menu')) ?>"><?= icon('menu') ?></button>
+      <button type="button" class="btn icon-only ghost collapse-btn" data-nav-collapse title="<?= e(t('nav.menu')) ?>" aria-label="<?= e(t('nav.menu')) ?>"><?= icon('menu') ?></button>
       <span class="spacer"></span>
       <span class="lang-switch" aria-label="<?= e(t('nav.language')) ?>">
         <?php foreach (I18n::LANGS as $code => $name) : ?>
