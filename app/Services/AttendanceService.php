@@ -42,6 +42,10 @@ final class AttendanceService
         if ($emp['hire_date'] && $from < $emp['hire_date']) {
             $from = $emp['hire_date'];
         }
+        $limit = date('Y-m-d', strtotime('-800 days'));                                // no request can make the server rebuild twenty years of days
+        if ($from < $limit) {
+            $from = $limit;
+        }
         if ($emp['end_date'] && $to > $emp['end_date']) {
             $to = $emp['end_date'];
         }

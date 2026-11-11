@@ -101,7 +101,7 @@ final class EmployeeController
             $errors['base_salary'] = t('err.number');
         }
         $pin = (string) ($_POST['pin'] ?? '');
-        if ($pin !== '' && !preg_match('/^\d{4,8}$/', $pin)) {
+        if ($pin !== '' && !preg_match('/^\d{6,8}$/', $pin)) {
             $errors['pin'] = t('employees.err_pin');
         }
         $email = post('email');
@@ -135,16 +135,21 @@ final class EmployeeController
             }
             Audit::log('employee.update', 'employee', $id, ['code' => $code]);
         } else {
+            $isNew = true;
             $id = Db::insert('INSERT INTO employees (code, first_name, last_name, department_id, position, phone, email, national_id, hire_date, end_date, shift_id, base_salary, status, notes, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', array_merge($vals, [$now, $now]));
             Audit::log('employee.create', 'employee', $id, ['code' => $code]);
         }
         if ($pin !== '') {
-            Db::exec('UPDATE employees SET pin_hash = ? WHERE id = ?', [Auth::hash($pin), $id]);
+            Db::exec('UPDATE employees SET pin_hash = ?, pin_temp = NULL WHERE id = ?', [Auth::hash($pin), $id]);
             Audit::log('employee.pin', 'employee', $id);
         }
         PunchService::relink();
         AttendanceService::recalcRange($id, date('Y-m-d', strtotime('-35 days')), date('Y-m-d'));
+        $isNew = $isNew ?? false;
         flash('ok', t('employees.saved'));
+        if ($isNew && $pin === '' && \App\Core\Settings::bool('portal_enabled') && \App\Services\AccessService::issue($id) !== null) {
+            redirect('employees/access/message?id=' . $id);
+        }
         redirect('employees/view?id=' . $id);
     }
 
@@ -152,10 +157,10 @@ final class EmployeeController
     {
         $id = (int) post('id');
         $pin = (string) ($_POST['pin'] ?? '');
-        if (!preg_match('/^\d{4,8}$/', $pin)) {
+        if (!preg_match('/^\d{6,8}$/', $pin)) {
             flash('err', t('employees.err_pin'));
         } elseif (Db::val('SELECT 1 FROM employees WHERE id = ?', [$id])) {
-            Db::exec('UPDATE employees SET pin_hash = ? WHERE id = ?', [Auth::hash($pin), $id]);
+            Db::exec('UPDATE employees SET pin_hash = ?, pin_temp = NULL WHERE id = ?', [Auth::hash($pin), $id]);
             Audit::log('employee.pin', 'employee', $id);
             flash('ok', t('employees.pin_set'));
         }

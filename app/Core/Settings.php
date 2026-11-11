@@ -29,7 +29,7 @@ final class Settings
         'portal_enabled' => '1',        // employees can sign in to see their own attendance and ask for leave
         'portal_allowed_nets' => '',    // same format as clock_allowed_nets; empty = everywhere
         'annual_leave_days' => '30',    // yearly allowance, counted in calendar days
-        'auto_approve_devices' => '1',
+        'auto_approve_devices' => '0',
         'gate_enabled' => '1',          // entrance camera page (/gate)
         'gate_qr' => '1',               // employee shows a printed QR badge
         'gate_face' => '1',             // face recognition
@@ -38,6 +38,7 @@ final class Settings
         'gate_photo' => '1',            // keep the photo of every try (proof for HR)
         'gate_face_distance' => '0.50', // largest distance still accepted as the same face (smaller = stricter)
         'gate_hand_distance' => '0.035',
+        'phone_country' => '213',       // country code put in front of local phone numbers for WhatsApp / SMS (213 = Algeria)
         'company_logo' => '',           // file name inside storage/logo/ (png, jpg or webp)
         'badge_color' => '#5b45f0',     // main colour of the printed badges
         'badge_note' => '',             // text on the back of the badge (empty = the standard sentence)

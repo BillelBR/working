@@ -16,3 +16,8 @@ Thumbs.db
 .DS_Store
 .vscode/
 .idea/
+
+# built on each computer by desktopuild.bat, and its settings
+/Attendance.exe
+/launcher.ini
+/desktop/app.ico

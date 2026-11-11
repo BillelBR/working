@@ -52,7 +52,8 @@ final class PortalController
         if (EmployeeAuth::check()) {
             redirect('me');
         }
-        View::render('portal/login', ['title' => t('portal.login_title'), 'error' => '', 'company' => Settings::get('company_name')], 'layout_plain');
+        $c = qs('c');
+        View::render('portal/login', ['title' => t('portal.login_title'), 'error' => '', 'company' => Settings::get('company_name'), 'prefill' => preg_match('/^[A-Za-z0-9_.-]{1,30}$/', $c) ? $c : ''], 'layout_plain');
     }
 
     public static function login(): void
@@ -61,10 +62,14 @@ final class PortalController
         $res = EmployeeAuth::attempt(post('code'), (string) ($_POST['pin'] ?? ''), client_ip());
         if (!$res['ok']) {
             http_response_code($res['error'] === 'portal.err_locked' ? 429 : 401);
-            View::render('portal/login', ['title' => t('portal.login_title'), 'error' => t($res['error']), 'company' => Settings::get('company_name')], 'layout_plain');
+            View::render('portal/login', ['title' => t('portal.login_title'), 'error' => t($res['error']), 'company' => Settings::get('company_name'), 'prefill' => preg_match('/^[A-Za-z0-9_.-]{1,30}$/', post('code')) ? post('code') : ''], 'layout_plain');
             return;
         }
         Audit::log('portal.login', 'employee', EmployeeAuth::id());
+        if (EmployeeAuth::mustChangePin()) {
+            flash('ok', t('portal.must_change'));
+            redirect('me/pin');
+        }
         redirect('me');
     }
 
@@ -212,12 +217,16 @@ final class PortalController
         $new = (string) ($_POST['new_pin'] ?? '');
         if (!password_verify((string) ($_POST['current_pin'] ?? ''), $hash)) {
             flash('err', t('portal.err_current_pin'));
-        } elseif (!preg_match('/^\d{4,8}$/', $new)) {
+        } elseif (!preg_match('/^\d{6,8}$/', $new)) {
             flash('err', t('employees.err_pin'));
         } elseif ($new !== (string) ($_POST['new_pin2'] ?? '')) {
             flash('err', t('portal.err_pin_match'));
+        } elseif (password_verify($new, $hash)) {
+            flash('err', t('portal.err_same_pin'));
         } else {
-            Db::exec('UPDATE employees SET pin_hash = ? WHERE id = ?', [Auth::hash($new), $id]);
+            $newHash = Auth::hash($new);
+            Db::exec('UPDATE employees SET pin_hash = ?, pin_temp = NULL WHERE id = ?', [$newHash, $id]);
+            $_SESSION['emp_pv'] = substr(hash('sha256', $newHash), 0, 16);
             Audit::log('portal.pin', 'employee', $id);
             flash('ok', t('employees.pin_set'));
         }

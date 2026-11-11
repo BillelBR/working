@@ -32,7 +32,7 @@ final class IclockController
 
     private static function body(): string
     {
-        return (string) file_get_contents('php://input', false, null, 0, 5 * 1024 * 1024);
+        return (string) file_get_contents('php://input', false, null, 0, 1024 * 1024);
     }
 
     public static function cdata(): void

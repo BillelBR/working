@@ -23,6 +23,10 @@ header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
 header('Referrer-Policy: same-origin');
 header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
+if (is_https()) {
+    header('Strict-Transport-Security: max-age=31536000');
+}
+header('Cache-Control: no-store');                  // pages with names and salaries are not kept by the browser (Back after sign-out shows nothing)
 header('Permissions-Policy: camera=(self), geolocation=(self), microphone=(), fullscreen=(self)');
 
 $uri = rawurldecode(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
@@ -37,7 +41,9 @@ $router = new Router();
 (require ROOT . '/app/routes.php')($router);
 
 try {
-    Auth::start();
+    if (!str_starts_with($path, '/iclock')) {           // terminals poll all day: they get no session file
+        Auth::start();
+    }
     $installed = Config::installed();
     if ($installed) {
         $default = Settings::get('default_lang', 'ar');

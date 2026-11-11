@@ -41,11 +41,15 @@ final class ClockController
     }
 
     /** The address employees should open from their phones: the setting, or this computer's address on the network. */
-    private static function publicBase(): string
+    public static function publicBase(): string
     {
         $set = rtrim(trim((string) Settings::get('public_url')), '/');
         if ($set !== '' && preg_match('#^https?://[A-Za-z0-9.\-:\[\]]+(/[A-Za-z0-9_\-/]*)?$#', $set)) {
             return $set;
+        }
+        $env = (string) getenv('ATTENDANCE_PUBLIC_URL');                 // given by the desktop launcher: the address of this computer on the network
+        if ($env !== '' && preg_match('#^https?://[A-Za-z0-9.\-:]+$#', $env)) {
+            return $env . base_path();
         }
         $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
         if (preg_match('/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/', $host)) {

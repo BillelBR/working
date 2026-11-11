@@ -32,9 +32,15 @@
     <p class="muted" style="margin:0"><small><?= icon('info') ?> <?= e(t('employees.portal_hint')) ?></small></p>
     <form method="post" action="<?= e(url('employees/pin')) ?>" class="row">
       <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $e['id'] ?>">
-      <input class="input num" name="pin" inputmode="numeric" pattern="\d{4,8}" maxlength="8" placeholder="<?= e(t('employees.pin_new')) ?>" autocomplete="new-password" style="flex:1;min-width:140px" required dir="ltr">
+      <input class="input num" name="pin" inputmode="numeric" pattern="\d{6,8}" maxlength="8" placeholder="<?= e(t('employees.pin_new')) ?>" autocomplete="new-password" style="flex:1;min-width:140px" required dir="ltr">
       <button class="btn" type="submit"><?= icon('key') ?> <?= e(t('employees.pin_set_btn')) ?></button>
     </form>
+    <?php if ($e['status'] === 'active') : ?>
+    <form method="post" action="<?= e(url('employees/access/send')) ?>"<?= $e['pin_hash'] ? ' data-confirm="' . e(t('access.confirm_new')) . '"' : '' ?>>
+      <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $e['id'] ?>">
+      <button class="btn primary" type="submit"><?= icon('send') ?> <?= e(t('access.send_btn')) ?></button>
+    </form>
+    <?php endif; ?>
     <a class="btn" href="<?= e(url('employees/biometrics?id=' . (int) $e['id'])) ?>"><?= icon('face') ?> <?= e(t('gate.emp_manage')) ?></a>
     <p class="muted" style="margin:0"><small><?= icon('info') ?> <?= e(t('gate.emp_hint')) ?></small></p>
     <hr style="border:0;border-top:1px solid var(--border);width:100%">

@@ -66,6 +66,8 @@ CREATE TABLE IF NOT EXISTS employees (
   base_salary DECIMAL(12,2) NOT NULL DEFAULT 0,
   pin_hash VARCHAR(255) NULL,                           -- PIN for the web clock page
   badge_ver INT UNSIGNED NOT NULL DEFAULT 1,            -- printed QR badge: raising it cancels every badge printed before
+  badge_printed_at DATETIME NULL,                       -- last time this version of the badge was printed (NULL = not yet)
+  pin_temp DATETIME NULL,                               -- set = the PIN was generated and sent in a message: it must be changed at the first sign-in and stops working after 7 days
   status ENUM('active','suspended','inactive') NOT NULL DEFAULT 'active',   -- suspended = stopped for a while, inactive = left / dismissed
   status_note VARCHAR(255) NULL,                        -- why (suspension or end of employment)
   status_until DATE NULL,                               -- suspension: last day; the employee is active again the day after

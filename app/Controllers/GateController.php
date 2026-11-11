@@ -54,7 +54,8 @@ final class GateController
         $vec = json_decode((string) ($_POST['vec'] ?? ''), true);
         $in['vec'] = is_array($vec) ? $vec : null;
         $res = GateService::process($method, $in, post('mode', 'auto'), (string) ($_POST['photo'] ?? ''), Auth::id());
-        $vars = ['name' => $res['name'] ?? '', 'first' => $res['first'] ?? '', 'time' => $res['again'] ?? ($res['time'] ?? ''), 'reason' => $res['reason'] ?? ''];
+        unset($res['score'], $res['reason']);              // the distance helps whoever tries to forge a face, and the HR note is private
+        $vars = ['name' => $res['name'] ?? '', 'first' => $res['first'] ?? '', 'time' => $res['again'] ?? ($res['time'] ?? '')];
         $key = $res['ok'] ? ($res['direction'] === 'in' ? 'ok_in' : 'ok_out') : $res['status'];
         json_out($res + ['message' => t('gate.say_' . $key, $vars), 'sound' => $key, 'blocked' => in_array($res['status'], ['suspended', 'left'], true)], $res['ok'] || in_array($res['status'], ['unknown', 'duplicate', 'inactive', 'suspended', 'left'], true) ? 200 : 422);
     }
@@ -112,9 +113,13 @@ final class GateController
         $layout = qs('layout') === 'single' ? 'single' : 'sheet';
         $back = qs('back', '1') !== '0';
         $dep = (int) qs('dep');
+        $show = qs('show') === 'new' ? 'new' : 'all';
+        $cols = $fmt === 'card' ? 2 : 3;
+        $cap = $fmt === 'card' ? 10 : 9;
+        $skip = $layout === 'sheet' ? max(0, min($cap - 1, (int) qs('skip'))) : 0;       // slots already used on a partly printed sheet
         $all = Db::all(
-            "SELECT e.id, e.code, e.first_name, e.last_name, e.position, e.badge_ver, e.department_id, d.name AS dept FROM employees e LEFT JOIN departments d ON d.id = e.department_id
-              WHERE e.status = 'active'" . ($dep > 0 ? ' AND e.department_id = ' . $dep : '') . ' ORDER BY e.first_name, e.last_name LIMIT 300'
+            "SELECT e.id, e.code, e.first_name, e.last_name, e.position, e.badge_ver, e.badge_printed_at, e.department_id, d.name AS dept FROM employees e LEFT JOIN departments d ON d.id = e.department_id
+              WHERE e.status = 'active'" . ($dep > 0 ? ' AND e.department_id = ' . $dep : '') . ($show === 'new' ? ' AND e.badge_printed_at IS NULL' : '') . ' ORDER BY e.first_name, e.last_name LIMIT 300'
         );
         $picked = null;
         if (isset($_GET['sel']) && is_array($_GET['sel'])) {
@@ -130,11 +135,10 @@ final class GateController
             }
         }
         // pages: on an A4 sheet the backs are laid out mirrored, so that printing both sides puts every back behind its front
-        $cols = $fmt === 'card' ? 2 : 3;
-        $perPage = $fmt === 'card' ? 10 : 9;
+        $slots = array_merge(array_fill(0, $skip, null), $rows);
         $pages = [];
         if ($layout === 'sheet') {
-            foreach (array_chunk($rows, $perPage) as $chunk) {
+            foreach (array_chunk($slots, $cap) as $chunk) {
                 $pages[] = ['kind' => 'front', 'items' => $chunk];
                 if ($back) {
                     $mirror = [];
@@ -153,18 +157,41 @@ final class GateController
                 }
             }
         }
+        // to avoid wasting paper: how many slots stay empty, and the people whose badge was never printed who could fill them
+        $sheets = $layout === 'sheet' ? (int) ceil(count($slots) / $cap) : 0;
+        $free = $layout === 'sheet' ? $sheets * $cap - count($slots) : 0;
+        $fill = [];
+        if ($free > 0) {
+            $chosen = array_column($rows, 'id');
+            $more = Db::all("SELECT id FROM employees WHERE status = 'active' AND badge_printed_at IS NULL" . ($chosen ? ' AND id NOT IN (' . implode(',', array_map('intval', $chosen)) . ')' : '') . ' ORDER BY first_name, last_name LIMIT ' . (int) $free);
+            $fill = array_map(static fn (array $m): int => (int) $m['id'], $more);
+        }
+        $fillUrl = $fill ? url('employees/badges?' . http_build_query(['fmt' => $fmt, 'layout' => $layout, 'back' => $back ? 1 : 0, 'skip' => $skip, 'ids' => implode(',', array_merge($chosen ?? array_column($rows, 'id'), $fill))])) : '';
         View::render('gate/badges', [
             'title' => t('gate.badges_title'), 'active' => 'employees', 'rows' => $rows, 'all' => $all, 'picked' => $picked, 'fmt' => $fmt, 'layout' => $layout, 'back' => $back, 'dep' => $dep,
+            'show' => $show, 'skip' => $skip, 'cap' => $cap, 'sheets' => $sheets, 'free' => $free, 'fillCount' => count($fill), 'fillUrl' => $fillUrl,
             'departments' => Db::all('SELECT id, name FROM departments ORDER BY name'), 'pages' => $pages, 'cols' => $cols, 'company' => Settings::get('company_name'),
             'logo' => Settings::get('company_logo') !== '' ? url('logo') . '?v=' . urlencode((string) Settings::get('company_logo')) : '',
             'color' => (string) Settings::get('badge_color'), 'note' => (string) Settings::get('badge_note'),
         ]);
     }
 
+    /** After printing: remembers which badges are on paper, so the next sheet is filled with the people who still need one. */
+    public static function badgesPrinted(): void
+    {
+        $ids = array_filter(array_map('intval', is_array($_POST['sel'] ?? null) ? $_POST['sel'] : []));
+        if ($ids) {
+            Db::exec('UPDATE employees SET badge_printed_at = ? WHERE id IN (' . implode(',', $ids) . ')', [date('Y-m-d H:i:s')]);
+            Audit::log('badge.printed', 'employee', null, ['n' => count($ids)]);
+            flash('ok', t('gate.b_marked', ['n' => count($ids)]));
+        }
+        redirect('employees/badges?' . http_build_query(['show' => 'new']));
+    }
+
     public static function reissue(): void
     {
         $id = (int) post('id');
-        if ($id > 0 && Db::exec('UPDATE employees SET badge_ver = badge_ver + 1 WHERE id = ?', [$id])) {
+        if ($id > 0 && Db::exec('UPDATE employees SET badge_ver = badge_ver + 1, badge_printed_at = NULL WHERE id = ?', [$id])) {
             Audit::log('badge.reissue', 'employee', $id);
             flash('ok', t('gate.reissued'));
         }

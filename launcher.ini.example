@@ -1,0 +1,11 @@
+# Settings of the desktop launcher (Attendance.exe). Copy this file to launcher.ini and remove the "#" of what you change.
+# Everything has a sensible default: XAMPP is looked for in C:\xampp, D:\xampp, E:\xampp.
+
+# port=8080
+# xampp=C:\xampp
+# php=C:\xampp\php\php.exe
+# mysqld=C:\xampp\mysql\bin\mysqld.exe
+# mysql_ini=C:\xampp\mysql\bin\my.ini
+# mysqladmin=C:\xampp\mysql\bin\mysqladmin.exe
+# mysql_autostart=1        (0 = never start MySQL: you start it yourself)
+# language=ar              (ar, fr or en; by default the language of Windows)

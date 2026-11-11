@@ -13,7 +13,7 @@ use App\Core\Settings;
  */
 final class Migrator
 {
-    public const LATEST = 4;
+    public const LATEST = 5;
 
     public static function run(): void
     {
@@ -41,6 +41,16 @@ final class Migrator
     private static function hasIndex(string $table, string $index): bool
     {
         return (int) Db::val('SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?', [$table, $index]) > 0;
+    }
+
+    /** 5: when a badge was printed (to fill A4 sheets without waste) and the temporary PIN of an access message. */
+    private static function step5(): void
+    {
+        foreach (['badge_printed_at' => 'DATETIME NULL AFTER badge_ver', 'pin_temp' => 'DATETIME NULL AFTER badge_printed_at'] as $col => $def) {
+            if (!self::hasColumn('employees', $col)) {
+                Db::pdo()->exec('ALTER TABLE employees ADD COLUMN ' . $col . ' ' . $def);
+            }
+        }
     }
 
     /** 4: an employee can be suspended for a while (with a reason and an end date), not only deactivated. */

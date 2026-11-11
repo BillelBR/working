@@ -6,6 +6,7 @@ namespace App\Services;
 use App\Core\Config;
 use App\Core\Db;
 use App\Core\Settings;
+use App\Core\Throttle;
 
 /**
  * The web clock page, used when there is no device (or as a second door). Every check is a company setting:
@@ -14,7 +15,7 @@ use App\Core\Settings;
 final class ClockService
 {
     private const QR_WINDOW_SECONDS = 60;
-    private const QR_WINDOWS_ACCEPTED = 5;       // a code lives 5 minutes: long enough to type the PIN
+    private const QR_WINDOWS_ACCEPTED = 3;       // a code lives 3 minutes: long enough to type the PIN, short enough that a forwarded photo is useless
     private const MAX_FAILS_PER_CODE = 5;
     private const MAX_FAILS_PER_IP = 20;
     private const FAIL_WINDOW_MINUTES = 15;
@@ -23,7 +24,7 @@ final class ClockService
     public static function qrToken(int $windowOffset = 0): string
     {
         $slot = intdiv(time(), self::QR_WINDOW_SECONDS) - $windowOffset;
-        $mac = hash_hmac('sha256', 'clock:' . $slot, (string) Config::get('secret', ''), true);
+        $mac = hash_hmac('sha256', 'clock:' . $slot, Config::secret(), true);
         return substr(rtrim(strtr(base64_encode($mac), '+/', '-_'), '='), 0, 20);
     }
 
@@ -92,25 +93,26 @@ final class ClockService
         }
 
         $code = mb_substr(trim($code), 0, 30);
-        $since = date('Y-m-d H:i:s', time() - self::FAIL_WINDOW_MINUTES * 60);
-        $failsIp = (int) Db::val("SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND username LIKE 'clock:%' AND attempted_at >= ?", [$ip, $since]);
-        $failsCode = (int) Db::val('SELECT COUNT(*) FROM login_attempts WHERE username = ? AND attempted_at >= ?', ['clock:' . $code, $since]);
-        if ($failsIp >= self::MAX_FAILS_PER_IP || $failsCode >= self::MAX_FAILS_PER_CODE) {
+        $empId = PunchService::findEmployeeId($code);
+        $key = 'clock:' . ($empId ? 'e' . $empId : 'c' . PunchService::normalizeCode($code));
+        if (!Throttle::enter($key, $ip, 'clock:', self::MAX_FAILS_PER_CODE, self::MAX_FAILS_PER_IP, self::FAIL_WINDOW_MINUTES)) {
             return ['ok' => false, 'error' => 'clock.err_locked'];
         }
-
-        $empId = PunchService::findEmployeeId($code);
-        $emp = $empId ? Db::one("SELECT id, code, first_name, last_name, pin_hash, status FROM employees WHERE id = ?", [$empId]) : null;
+        $emp = $empId ? Db::one("SELECT id, code, first_name, last_name, pin_hash, status, pin_temp FROM employees WHERE id = ?", [$empId]) : null;
         static $dummy = null;
         $dummy ??= password_hash(bin2hex(random_bytes(8)), PASSWORD_DEFAULT);
         $hash = ($emp && $emp['pin_hash']) ? $emp['pin_hash'] : $dummy;
         $pinOk = password_verify($pin, $hash) && $emp !== null && $emp['pin_hash'];
+        if ($pinOk) {
+            Throttle::clear($key);
+        }
         if ($pinOk && $emp['status'] !== 'active') {        // only somebody who knows the PIN is told why (no way to discover who exists)
             return ['ok' => false, 'error' => $emp['status'] === 'suspended' ? 'clock.err_suspended' : 'clock.err_left'];
         }
-        $ok = $pinOk;
-        if (!$ok) {
-            Db::exec('INSERT INTO login_attempts (ip, username, attempted_at) VALUES (?, ?, ?)', [$ip, 'clock:' . $code, date('Y-m-d H:i:s')]);
+        if ($pinOk && !empty($emp['pin_temp']) && strtotime((string) $emp['pin_temp']) < time() - AccessService::TEMP_DAYS * 86400) {
+            return ['ok' => false, 'error' => 'clock.err_expired'];
+        }
+        if (!$pinOk) {
             return ['ok' => false, 'error' => 'clock.err_credentials'];
         }
 
@@ -133,7 +135,6 @@ final class ClockService
         if (!$res['inserted']) {
             return ['ok' => false, 'error' => 'clock.err_recent', 'again' => fmt_time(date('Y-m-d H:i:s', $now))];
         }
-        Db::exec('DELETE FROM login_attempts WHERE username = ?', ['clock:' . $code]);
         return ['ok' => true, 'name' => trim($emp['first_name'] . ' ' . $emp['last_name']), 'direction' => $direction, 'time' => date('H:i', $now)];
     }
 

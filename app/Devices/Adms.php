@@ -122,7 +122,9 @@ final class Adms
     /** Stores the punches a device sent. @return array{inserted:int, duplicates:int, invalid:int, unmatched:int} */
     public static function storePunches(array $device, string $body): array
     {
-        $rows = self::parseAttLog($body);
+        $rows = array_slice(self::parseAttLog($body), 0, 5000);                       // a terminal sends a few lines at a time
+        $oldest = time() - 62 * 86400;                                                 // a terminal that was offline for weeks may still send old lines, a forged year 2000 may not
+        $rows = array_values(array_filter($rows, static fn (array $r): bool => (int) $r['ts'] >= $oldest));
         $sum = PunchService::recordMany($rows, (int) $device['id']);
         Db::exec('UPDATE devices SET last_sync = ?, punches_total = punches_total + ? WHERE id = ?', [date('Y-m-d H:i:s'), $sum['inserted'], $device['id']]);
         return $sum;

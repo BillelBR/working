@@ -11,6 +11,13 @@ final class InstallController
 {
     private static function guard(): void
     {
+        // before the first run the wizard creates the administrator: only somebody at this computer may do it, not anybody on the network
+        $ip = client_ip();
+        if (!in_array($ip, ['127.0.0.1', '::1'], true) && $ip !== ($_SERVER['SERVER_ADDR'] ?? '')) {
+            http_response_code(403);
+            View::render('error', ['code' => 403, 'message' => t('install.err_local'), 'title' => '403'], 'layout_plain');
+            exit;
+        }
         if (Config::installed()) {
             http_response_code(404);
             View::render('error', ['code' => 404, 'message' => t('error.404'), 'title' => '404'], 'layout_plain');

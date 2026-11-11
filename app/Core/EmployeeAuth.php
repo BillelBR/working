@@ -27,9 +27,12 @@ final class EmployeeAuth
                 if (time() - (int) ($_SESSION['emp_seen'] ?? 0) > self::IDLE_SECONDS) {
                     unset($_SESSION['emp'], $_SESSION['emp_seen']);
                 } else {
-                    self::$emp = Db::one("SELECT id, code, first_name, last_name, position, shift_id, hire_date, status FROM employees WHERE id = ? AND status = 'active'", [$_SESSION['emp']]);
+                    self::$emp = Db::one("SELECT id, code, first_name, last_name, position, shift_id, hire_date, status, pin_temp, pin_hash FROM employees WHERE id = ? AND status = 'active'", [$_SESSION['emp']]);
+                    if (self::$emp !== null && ($_SESSION['emp_pv'] ?? '') !== substr(hash('sha256', (string) self::$emp['pin_hash']), 0, 16)) {
+                        self::$emp = null;                                       // HR reset the PIN or it was changed elsewhere: sign in again
+                    }
                     if (self::$emp === null) {
-                        unset($_SESSION['emp'], $_SESSION['emp_seen']);
+                        unset($_SESSION['emp'], $_SESSION['emp_seen'], $_SESSION['emp_pv']);
                     } else {
                         $_SESSION['emp_seen'] = time();
                     }
@@ -37,6 +40,13 @@ final class EmployeeAuth
             }
         }
         return self::$emp;
+    }
+
+    /** The PIN was made by the platform and sent in a message: the employee must choose a PIN of their own before anything else. */
+    public static function mustChangePin(): bool
+    {
+        $e = self::employee();
+        return $e !== null && $e['pin_temp'] !== null;
     }
 
     public static function check(): bool
@@ -54,29 +64,31 @@ final class EmployeeAuth
     public static function attempt(string $code, string $pin, string $ip): array
     {
         $code = mb_substr(trim($code), 0, 30);
-        $since = date('Y-m-d H:i:s', time() - self::WINDOW_MINUTES * 60);
-        $byIp = (int) Db::val("SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND username LIKE 'portal:%' AND attempted_at >= ?", [$ip, $since]);
-        $byCode = (int) Db::val('SELECT COUNT(*) FROM login_attempts WHERE username = ? AND attempted_at >= ?', ['portal:' . $code, $since]);
-        if ($byIp >= self::MAX_FAILS_PER_IP || $byCode >= self::MAX_FAILS_PER_CODE) {
+        $id = PunchService::findEmployeeId($code);
+        $key = 'portal:' . ($id ? 'e' . $id : 'c' . PunchService::normalizeCode($code));
+        if (!Throttle::enter($key, $ip, 'portal:', self::MAX_FAILS_PER_CODE, self::MAX_FAILS_PER_IP, self::WINDOW_MINUTES)) {
             return ['ok' => false, 'error' => 'portal.err_locked'];
         }
-        $id = PunchService::findEmployeeId($code);
-        $row = $id ? Db::one('SELECT id, pin_hash, status FROM employees WHERE id = ?', [$id]) : null;
+        $row = $id ? Db::one('SELECT id, pin_hash, status, pin_temp FROM employees WHERE id = ?', [$id]) : null;
         static $dummy = null;
         $dummy ??= password_hash(bin2hex(random_bytes(8)), PASSWORD_DEFAULT);
         $hash = ($row && $row['pin_hash']) ? $row['pin_hash'] : $dummy;
         $pinOk = password_verify($pin, $hash) && $row !== null && $row['pin_hash'];
+        if ($pinOk) {
+            Throttle::clear($key);
+        }
         if ($pinOk && $row['status'] !== 'active') {
             return ['ok' => false, 'error' => $row['status'] === 'suspended' ? 'portal.err_suspended' : 'portal.err_left'];
         }
-        $ok = $pinOk;
-        if (!$ok) {
-            Db::exec('INSERT INTO login_attempts (ip, username, attempted_at) VALUES (?, ?, ?)', [$ip, 'portal:' . $code, date('Y-m-d H:i:s')]);
+        if ($pinOk && $row['pin_temp'] !== null && strtotime((string) $row['pin_temp']) < time() - \App\Services\AccessService::TEMP_DAYS * 86400) {
+            return ['ok' => false, 'error' => 'portal.err_expired'];       // the message is too old: HR makes a new one
+        }
+        if (!$pinOk) {
             return ['ok' => false, 'error' => 'portal.err_credentials'];
         }
-        Db::exec('DELETE FROM login_attempts WHERE username = ?', ['portal:' . $code]);
         session_regenerate_id(true);
         $_SESSION['emp'] = (int) $row['id'];
+        $_SESSION['emp_pv'] = substr(hash('sha256', (string) $row['pin_hash']), 0, 16);          // the session ends when the PIN changes
         $_SESSION['emp_seen'] = time();
         self::$loaded = false;
         return ['ok' => true, 'error' => ''];

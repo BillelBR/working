@@ -133,7 +133,7 @@ a.stat { color: inherit; transition: transform .15s, box-shadow .15s; } a.stat:h
 .flash { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: var(--radius-sm); margin-bottom: 14px; border: 1px solid; }
 .flash.ok { background: var(--ok-soft); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
 .flash.err { background: var(--bad-soft); color: var(--bad); border-color: color-mix(in srgb, var(--bad) 30%, transparent); }
-.flash[hidden] { display: none; }
+[hidden] { display: none !important; }
 .alerts { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
 .alert-chip { display: inline-flex; align-items: center; gap: 8px; padding: 9px 15px; border-radius: 99px; font-weight: 600; box-shadow: var(--shadow); font-size: .88rem; background: var(--warn-soft); color: var(--warn); }
 .alert-chip.bad { background: var(--bad-soft); color: var(--bad); }

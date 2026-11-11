@@ -37,6 +37,9 @@ final class Router
             if (!EmployeeAuth::check()) {
                 redirect('me/login');
             }
+            if (EmployeeAuth::mustChangePin() && !in_array($path, ['/me/pin', '/me/logout'], true)) {      // first sign-in with a PIN sent in a message
+                redirect('me/pin');
+            }
         } elseif ($o['auth']) {
             if (!Auth::check()) {
                 $next = $method === 'GET' ? '?next=' . rawurlencode($path . (empty($_SERVER['QUERY_STRING']) ? '' : '?' . $_SERVER['QUERY_STRING'])) : '';

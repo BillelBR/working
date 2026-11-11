@@ -109,6 +109,17 @@
     el.addEventListener('change', function () { var f = el.closest('form'); if (f) f.submit(); });
   });
 
+  // copy a text to the clipboard: <button data-copy="id-of-the-field">
+  $$('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var el = document.getElementById(b.getAttribute('data-copy'));
+      if (!el) return;
+      var done = function () { var old = b.innerHTML; b.textContent = '\u2713'; window.setTimeout(function () { b.innerHTML = old; }, 1400); };
+      if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(el.value).then(done); }
+      else { el.focus(); el.select(); try { document.execCommand('copy'); done(); } catch (e) { /* the text stays selected: Ctrl+C */ } }
+    });
+  });
+
   // print button
   $$('[data-print]').forEach(function (b) { b.addEventListener('click', function () { window.print(); }); });
 

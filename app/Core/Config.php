@@ -26,6 +26,21 @@ final class Config
         return self::$data;
     }
 
+    /** The key that signs QR codes and badges: 64 hex characters from the installer; an old or edited config gets one made once and kept in the settings. */
+    public static function secret(): string
+    {
+        $s = (string) self::get('secret', '');
+        if (strlen($s) >= 32) {
+            return $s;
+        }
+        $kept = (string) Settings::get('app_secret', '');
+        if (strlen($kept) < 32) {
+            $kept = bin2hex(random_bytes(32));
+            Settings::set('app_secret', $kept);
+        }
+        return $kept;
+    }
+
     public static function get(string $key, mixed $default = null): mixed
     {
         $v = self::all();

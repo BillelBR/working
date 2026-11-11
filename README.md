@@ -17,6 +17,7 @@ Each company installs **its own copy on a computer of its own** (XAMPP on Window
 1. [What it does](#1-what-it-does)
 2. [Requirements](#2-requirements)
 3. [Installation](#3-installation)
+   * [3.5 The desktop application (Attendance.exe)](#35-the-desktop-application-attendanceexe)
 4. [Day-to-day use](#4-day-to-day-use)
 5. [How it works: the big picture](#5-how-it-works-the-big-picture)
 6. [How the daily result is calculated](#6-how-the-daily-result-is-calculated)
@@ -78,7 +79,7 @@ Each company installs **its own copy on a computer of its own** (XAMPP on Window
    * optionally "demonstration data": 12 fake employees and three weeks of punches, **PIN 1234** for everybody, to look around.
 4. Sign in with the administrator account.
 
-`start.bat` is fine for 10 to 50 people. For a permanent installation use Apache (3.2).
+`start.bat` is fine for 10 to 50 people. For a permanent installation use Apache (3.2). **The simplest way for the person who runs the computer is the desktop application (3.5): one icon on the desktop, no folders, no black window.**
 
 ### 3.2 Permanent installation with Apache (XAMPP)
 
@@ -121,6 +122,38 @@ Options: `--db-host`, `--db-port`, `--db-user`, `--db-pass`, `--tz`, `--name`.
 4. Stores the settings, creates the administrator, a first shift (Sunday to Thursday, 08:00-16:00, 60 min break) and the fixed-date Algerian holidays for last year, this year and next year.
 5. With demo data: departments, a day and a night shift, 12 employees, 21 days of generated punches (a few lates, absences, missing punches, a leave, an unknown device number), and the salary lines of the last two months.
 6. Writes `config/config.php` (database access and a random 256-bit secret used to sign the QR codes). **Last**, so an installation that failed halfway can simply be retried after dropping the database.
+
+### 3.5 The desktop application (Attendance.exe)
+
+A small Windows program (60 KB) so that nobody has to open folders or a black window. **It does not change how the platform is used on the other devices**: phones, other computers and the fingerprint terminals still reach the server over the network exactly as before.
+
+**What it does**
+
+* Starts MySQL (XAMPP) if it is not running, the platform's web server (on every network card, port 8080 by default) and the background worker, all hidden. It keeps them alive: a server that stops is restarted (up to five times a minute, with a notice from the tray). It stops MySQL on exit only if it started it, and cleanly.
+* Shows a window with the state (green dot = running), the address **on this computer** and the address **on the network** (the one to give to phones; **Copy** puts it in the clipboard), and buttons *Open the platform*, *Entrance camera (guard)*, *Restart*, *Log*, *Stop*.
+* Opens the platform in **its own window** (Microsoft Edge or Chrome in "app" mode: no tabs, no address bar), with its own profile, so it feels like a program and does not touch the user's normal browsing. The guard's button opens `/gate` the same way; the camera permission is remembered.
+* Puts an icon in the tray (double-click = open; right-click = menu). Closing the window with the X only hides it: **the platform keeps running for everybody**. *Stop* (after a confirmation) really stops it.
+* Tells the platform the address of the computer on the network, so the links in the access messages (section 10.1) are correct without any setting.
+* Languages: Arabic (right to left), French, English, chosen from the language of Windows (or `language=` in `launcher.ini`).
+* If the program is killed, the web server dies with it (a Windows "job"), so no server is left running by mistake.
+
+**Install (once, on the computer that serves the others)**
+
+1. XAMPP installed (MySQL and PHP; Apache is not needed), the platform folder in place (for example `C:\attendance`).
+2. Double-click **`desktop\install.bat`** (or `desktop\install.bat autostart` to also start with Windows). It builds `Attendance.exe` with the C# compiler that is part of Windows (nothing to download; built on your computer, so Windows does not show an "unknown publisher" warning) and creates **"Attendance platform"** on the desktop and in the Start menu.
+3. Double-click the icon. The first time, the setup wizard of the platform opens (section 3.1, step 3).
+4. In the window, if it shows the orange warning about the firewall, click **Allow other devices**: Windows asks for the administrator's consent once and a rule is added for this port, **private and domain networks only** (never public Wi-Fi). Without it phones cannot connect.
+5. Give the computer a **fixed IP address** (router or Windows), otherwise the address in the messages already sent stops working when it changes.
+
+**Every day**: switch the computer on; if *Start with Windows* is ticked (checkbox in the window) the platform is already running, otherwise double-click the icon. Sign in with your administrator account. The employees use the network address, the guard uses the *Entrance camera* button.
+
+**Settings** (`launcher.ini` next to `Attendance.exe`, optional; copy `launcher.ini.example`): `port`, `xampp`, `php`, `mysqld`, `mysql_ini`, `mysqladmin`, `mysql_autostart=0`, `language`. By default XAMPP is searched in `C:\xampp`, `D:\xampp`, `E:\xampp`.
+
+**Remove**: `desktop\uninstall.bat` (stops the program, removes the shortcuts and the start-with-Windows entry; the platform and its data are untouched). `Attendance.exe --stop` stops a running copy from a command line or a scheduled task; running `Attendance.exe` a second time only brings the first window to the front.
+
+**Good to know**: a browser session ends when the application window is closed, so you sign in again (the browser can remember the password). The log is `storage\logs\launcher.log`. If the port is used by another program the window says so: change `port=` in `launcher.ini`. If you killed the launcher by force, MySQL (which it started) keeps running on purpose (killing a database abruptly can damage it); the next start simply reuses it. It is for **Windows only**; on another system use `php -S 0.0.0.0:8080 -t public public/index.php`.
+
+**Checked** (on the real machine): MySQL, server and worker start by themselves from nothing; the page answers on `localhost` and on the network address; a second launch does not start a second copy; `--stop` closes everything including MySQL; killing the launcher takes the web server with it; the window in English and in Arabic (right to left) was looked at on screen; the link inside the access message uses the network address.
 
 ---
 
@@ -253,7 +286,7 @@ There is no single protocol shared by all terminals, so "any brand" is reached t
 You do not configure anything on the platform: the **terminal calls the platform**. On the terminal: *Menu > Communication > Cloud Server (ADMS)*, server = IP of the computer, port = 80 (Apache) or 8080 (`start.bat`).
 
 1. **Hello** `GET /iclock/cdata?SN=<serial>&options=all&pushver=...`
-   The platform looks the serial up; unknown serial = **automatic recognition**: a device row is created, approved at once if it comes from a private network address and *auto-approve* is on, otherwise it waits in *Devices* for one click. The reply is the settings text the terminal expects (`GET OPTION FROM: <serial>`, `ATTLOGStamp=...`, send interval, `TransFlag=TransData AttLog OpLog EnrollUser ChgUser`, real-time on).
+   The platform looks the serial up; unknown serial = **automatic recognition**: a device row is created, approved at once only if it comes from a private network address **and the option *auto-approve* is on (it is off by default since the security review: any computer on the network could otherwise introduce itself and send forged punches)**; otherwise it waits in *Devices* for one click. The reply is the settings text the terminal expects (`GET OPTION FROM: <serial>`, `ATTLOGStamp=...`, send interval, `TransFlag=TransData AttLog OpLog EnrollUser ChgUser`, real-time on).
    First time `ATTLOGStamp=None` makes the terminal send its whole history; afterwards the platform answers with the last stamp it received, so only new records come.
 2. **Punches** `POST /iclock/cdata?SN=...&table=ATTLOG&Stamp=...`
    Body: one line per punch, tab separated: `PIN  YYYY-MM-DD HH:MM:SS  status  verify  workcode ...`.
@@ -288,16 +321,16 @@ The **employee number is the device user number**. Create employees with the sam
 
 Address `/clock`, public (no sign-in). For a company with no terminal, or as a second door.
 
-The employee types their **number and PIN** (set on the employee's page, 4 to 8 digits, stored hashed). The server decides in/out: it looks at the last punch of the previous 18 hours; if that was an "in" the new one is an "out", otherwise "in". A second punch within *dedupe_minutes* is refused with the time of the first.
+The employee types their **number and PIN** (set on the employee's page, **6 to 8 digits** for a new one, stored hashed; older 4-digit PINs keep working until they are changed). The server decides in/out: it looks at the last punch of the previous 18 hours; if that was an "in" the new one is an "out", otherwise "in". A second punch within *dedupe_minutes* is refused with the time of the first.
 
 Checks, all optional except the PIN, in *Settings > Web clock*, evaluated in this order:
 
 1. **Clock enabled**.
 2. **Allowed networks** (`192.168.1.0/24`, one per line; the computer running the platform is always allowed).
-3. **Rotating QR code**: the *Entrance screen* page shows a QR code containing `.../clock?q=<token>`. The token is `HMAC-SHA256(secret, minute number)` shortened to 20 characters, accepted for 5 minutes (time to type the PIN), so a photo of the screen is useless later. Only someone who sees the screen can punch. **Best protection without internet; works over plain http.**
+3. **Rotating QR code**: the *Entrance screen* page shows a QR code containing `.../clock?q=<token>`. The token is `HMAC-SHA256(secret, minute number)` shortened to 20 characters, accepted for 3 minutes (time to type the PIN), so a photo of the screen is useless later. Only someone who sees the screen can punch. **Best protection without internet; works over plain http.**
 4. **GPS circle**: the phone sends its position, the server computes the distance to the workplace (haversine) and refuses beyond the radius.
 5. **Selfie**: a JPEG taken at the moment (checked: real JPEG header, 1 KB to 400 KB), stored under `storage/selfies/YYYY-MM/` and shown to signed-in users only.
-6. **PIN**: five wrong attempts lock that employee number for 15 minutes; twenty from one address lock the address. An unknown number and a wrong PIN give the **same message** (no way to discover which numbers exist).
+6. **PIN**: five wrong attempts lock that **employee** (all spellings of the number, "7", "07", "007", count together) for 15 minutes; twenty from one address lock the address. The attempt is written before the PIN is tested, so a burst of parallel requests cannot all slip through, and a successful punch of another employee never clears the guesses made from the same address. An unknown number and a wrong PIN give the **same message** (no way to discover which numbers exist).
 
 > **GPS and camera need https.** Phones give location and camera only to pages opened with https (or on the same computer). A local `http://192.168...` address does not qualify, so those two checks always fail on phones. Leave them off unless the site has a certificate. The QR code and the allowed networks work over http.
 
@@ -333,6 +366,7 @@ Address `/gate`. A camera plugged into the guard's computer watches the door. An
 
 * Choose the people (all, a department, or a hand-picked list), the shape and the way of printing, and check the preview: **ID card** 85.6 × 54 mm (landscape) or **lanyard badge** 54 × 86 mm (portrait, with a mark where the slot is punched); **A4 sheets** (10 cards or 9 badges per sheet, dotted cutting lines) or **one per page** at the exact size of the card (for a card printer).
 * The front shows the logo and name of the company, the initials of the employee, name, position, department, number and the **QR code** (27 mm, with its quiet margin); the back shows the logo, a text (*Settings > Badges*, or the standard sentence "this badge belongs to ... if found please return it") and a line telling to show the QR code at the entrance. Logo (PNG, JPG or WebP up to 400 KB, never SVG) and main colour are set in *Settings > Badges*. Names in Arabic print right to left.
+* **No paper wasted**: the page shows how many slots of the sheet are used ("3 badges on 1 sheet of 10 slots, 7 empty slots would be wasted") and, when some employees have no printed badge yet, a button **Add 7 to fill the sheet**. *Show: only badges not printed yet* lists who still needs one. After printing, *Mark as printed* remembers it (the "did it print?" bar appears when the print window closes); a lost card (*New badge*) becomes "not printed" again. To **reuse a sheet that is already partly printed**, choose *Start on this slot* (the slots already used stay blank, on the back side too).
 * Back sides are laid out **mirrored** on the A4 sheets, so printing double-sided with "flip on long edge" puts every back behind its front. In the print window: A4 (or the card size), scale 100 %, margins none, background graphics on.
 * Checked: the preview is 85.6 × 54 mm and 54 × 86 mm to the tenth of a millimetre; the PDF Chrome produces has the right page size and page count in each of the four modes; long names, positions and departments are cut with dots instead of overflowing; and a card printed that way, shown to the camera, is read when it fills only 44 % of the picture.
 
@@ -419,6 +453,21 @@ New versions change the database structure when needed. `database/schema.sql` al
 
 ---
 
+### 10.1 Opening an employee's access: the message (WhatsApp / SMS)
+
+*Employees > Access of employees* (or the button **Send access by WhatsApp / SMS** on an employee's page; a **new employee created without a PIN gets it automatically** and the message opens straight away):
+
+1. The platform makes a **random 6-digit PIN** (never 111111, 123456...), stores it hashed and marks it temporary.
+2. It writes the message in **the language you pick (Arabic, French or English)**: greeting, the **link** (`<network address>/me/login?c=<number>`: the employee number is already typed), the employee number and the PIN, and the warning not to share it.
+3. **Send on WhatsApp** opens WhatsApp (`wa.me`) with the message already written for the employee's number: you only press send. **Send by SMS** opens the SMS application on a phone. **Copy** is always there. Local numbers are converted with the country code of *Settings* (`0550 12 34 56` becomes `+213 550 12 34 56`); a number that cannot be right is flagged in the list.
+4. The PIN is shown **once**, only in the session of the person who made it (15 minutes), then forgotten; the platform cannot show it again (make a new one).
+5. At the **first sign-in the employee must choose a PIN of their own** (6 to 8 digits, different from the temporary one) before anything else opens; a temporary PIN that is not used within **7 days stops working** (portal and web clock) and HR makes a new one. A PIN reset by HR also ends the sessions the employee already had open.
+6. If the address in the message is `localhost` (a phone cannot open it) the page warns and tells where to set the address; the desktop application sets it by itself.
+
+WhatsApp and SMS are sent from the HR person's own phone or WhatsApp Web (click-to-chat): no service, no cost, no key to protect. The platform never sends a message by itself.
+
+---
+
 ## 11. Salary payment tracking
 
 This is **tracking, not payroll**: no tax, no social-security calculation, no legal template. It answers "who has been paid this month, how much, when, by whom" and prints a statement.
@@ -479,7 +528,8 @@ Stored in the `settings` table (key / value). Changed in *Settings*; the default
 | `portal_enabled` | 1 | Employee portal on/off |
 | `portal_allowed_nets` | empty | Networks allowed for the portal, one per line; empty = everywhere |
 | `annual_leave_days` | 30 | Yearly allowance of annual leave, in calendar days |
-| `auto_approve_devices` | 1 | Approve terminals of the local network by themselves |
+| `auto_approve_devices` | 0 | Approve terminals of the local network by themselves (off: you approve each new terminal in *Devices* with one click) |
+| `phone_country` | 213 | Country code put in front of local phone numbers (0550 12 34 56 becomes +213 550 12 34 56) for WhatsApp and SMS |
 | `gate_enabled`, `gate_qr`, `gate_face` | 1, 1, 1 | Entrance camera page; QR badge; face recognition |
 | `gate_hand` | 0 | Hand recognition (experimental, not recommended) |
 | `gate_speak`, `gate_photo` | 1, 1 | Say the result aloud; keep the photo of every try |
@@ -550,21 +600,31 @@ storage/                  logs, backups, selfies (never served)
 
 ## 17. Security
 
-* **Passwords and PINs** hashed with `password_hash`; rehashed when the algorithm improves; unknown user and wrong password take the same time.
-* **Sessions**: HttpOnly, SameSite=Lax, `Secure` over https, id regenerated at sign-in, 8-hour idle timeout.
-* **Sign-in lock**: 8 failures per address in 15 minutes.
-* **CSRF**: a token in every form and in the fetch header of the clock page; checked on every POST except the terminal endpoints (which have no browser).
-* **SQL**: prepared statements everywhere; the few interpolated numbers are cast to integers.
-* **XSS**: all output escaped; strict Content-Security-Policy `script-src 'self'` (no inline scripts), `frame-ancestors 'none'`, `X-Content-Type-Options`, `Referrer-Policy`, camera and geolocation allowed only for the site itself.
-* **Open redirects** refused (`next` and `back` must be a path inside the site).
-* **Uploads**: size-limited, parsed as text, never stored or executed; selfies are validated as JPEG and served only through an authenticated route that reads the file name from the database.
-* **Files**: web server shows `public/` only; private folders also deny access by `.htaccess`.
-* **Clock page**: lockouts, identical messages for unknown number and wrong PIN, QR token signed with a secret that never leaves the server.
-* **Employee portal**: separate session from the back office, 30-minute idle limit, the same lockouts and identical messages as the clock page, every query bound to the employee of the session (no way to read or change another person's data by editing an address), can be switched off or limited to the company network. What an employee does through the portal is written to the activity log with the employee's id (`by_employee`).
-* **Terminals**: unapproved devices get `403` and keep their data; registration is capped.
-* **Accountability**: the activity log records sign-ins, employee, shift, leave, holiday, device, settings and user changes, manual punches and deletions, day edits, imports, payments, reopenings, exports.
+* **Passwords and PINs** hashed with `password_hash`; rehashed when the algorithm improves; unknown user and wrong password take the same time. New PINs are 6 to 8 digits; PINs made by the platform are random and temporary.
+* **Sessions**: HttpOnly, SameSite=Lax, `Secure` over https, strict session ids (`use_strict_mode`), id regenerated at sign-in, 8-hour idle timeout (30 minutes for employees). An employee session ends when the PIN changes. Terminals get no session at all.
+* **Guessing limits** (`Throttle`): per account and per address, the attempt is recorded before it is tested, an attempt over the limit is refused without testing the password, the key is the person (employee id or user name, not the typed text), and a success clears only that person's tries, never the address's. Staff: 8 per account and 20 per address in 15 minutes; clock page and portal: 5 per employee and 20 per address.
+* **CSRF**: a token in every form and in the fetch header of the clock and entrance pages; checked on every POST except the terminal endpoints (which have no browser).
+* **SQL**: prepared statements everywhere (emulation off); the few interpolated values are integer casts, fixed columns or quoted whitelist values.
+* **XSS**: all output escaped; strict Content-Security-Policy `script-src 'self' 'wasm-unsafe-eval'` (no inline scripts; the extra word is needed by the hand model), `frame-ancestors 'none'`, `X-Content-Type-Options`, `Referrer-Policy`, camera and geolocation allowed only for the site itself; `Cache-Control: no-store` on every page (nothing with names or salaries stays in the browser after sign-out); HSTS when served over https.
+* **Open redirects** refused (`next` and `back` must be a path inside the site). The address used in links comes from a setting, from the desktop launcher or, failing both, from the address the signed-in staff member used; it is never shown to anonymous visitors.
+* **Uploads**: the logo is checked with `getimagesize` (PNG, JPG or WebP only, never SVG), 400 KB, 2500 px, stored under a random name and served with its own fixed content type; selfies and entrance photos are validated as JPEG and served only through authenticated routes that read the file name from the database.
+* **Files**: the web server shows `public/` only; private folders also deny access by `.htaccess`.
+* **Setup page**: before the first run it creates the administrator, so it only opens from the computer itself (loopback or the computer's own address), not from the network.
+* **Terminals** (`/iclock`): a new terminal is **not approved by itself** (option off by default); unapproved devices get `403`; registration is capped; at most 1 MB and 5000 lines per request; lines older than 62 days are dropped (no forged history, no huge recalculation); punches of suspended or former employees are not stored; the recalculation never goes back more than 800 days.
+* **Entrance camera**: the guard account can only open `/gate`; the answer carries no match distance (nothing to climb on when guessing a face template) and no private HR note; a brake refuses a session after 40 failures in 5 minutes; every try is logged with its photo; templates are numbers only and can never be read back through the platform.
+* **Secrets**: `config/config.php` holds a random 256-bit secret for QR codes and badges; a config without a proper secret gets one generated and kept in the settings (never an empty key). QR badges are HMAC-signed with the employee id and a version, so a printed badge can be cancelled.
+* **Accountability**: the activity log records sign-ins, employee, status, access, badge, biometric, shift, leave, holiday, device, settings and user changes, manual punches and deletions, day edits, imports, payments, reopenings, exports.
 
-What to do on the company side: keep `config/config.php` private, back up (next section), switch off automatic approval of terminals if other people share the network, give the computer a fixed address, use https if GPS or selfie are wanted.
+**Independent review (11 Nov)**: the code was read from scratch by a reviewer with no knowledge of how it was built, looking for exploitable weaknesses (authorization of every route, SQL, XSS, files, sessions, redirects, terminals, punching logic, secrets, denial of service). It found **no SQL injection and no XSS** and confirmed the route and CSRF coverage. The real weaknesses it found were fixed: forging punches through `/iclock`, the giant recalculation a forged old date could trigger, lockouts that could be raced, alternated with a success or bypassed by writing the number "07", the entrance endpoint returning the match distance, the setup page open to the network, a possible empty signing key, punches of suspended employees from terminals, a private HR note on the entrance screen, a QR token valid too long, no session needed by terminals, an `innerHTML` use, no `no-store`. Almost all of it is covered by browser and script tests (`/clock`, `/login`, `/iclock`, `/gate`, headers, access messages); the setup-page restriction and the missing-key fallback were checked by running them.
+
+**What stays true, and what to do about it**
+
+* The platform is served over plain **http** on the company network: a person who can listen on that network (shared Wi-Fi) can read PINs and session cookies. Put the computer on a **private network or a separate Wi-Fi**, not the guests' one. For phones that need GPS or selfie, or for any network you do not trust, put https in front (Apache with a certificate).
+* A terminal is recognised by its **serial number**, which is not secret (it is printed on the device). Keep automatic approval **off** and approve each terminal yourself; a stranger on the network who knows an approved serial could still send punches for people who are active. Isolating terminals on their own network (VLAN) solves it.
+* There is **no liveness check** on faces: a photo held up to the camera can be accepted. The guard standing there and the photo kept with every try are the protection. The guard account is a trusted account: keep its password private.
+* A person who knows an employee number can make 5 wrong PIN tries and so lock that employee for 15 minutes (the price of lockouts); it is logged.
+* `/lang` changes the language with a plain link (a harmless state change); there is no way to make it do anything else.
+* Keep `config/config.php` private, back up (next section), give the computer a fixed address, and never expose the port to the Internet.
 
 ---
 
@@ -598,7 +658,7 @@ bash tests/adms_test.sh        23 checks: a simulated terminal talks to a runnin
 
 Beyond these, the platform was exercised in a real browser (Chrome, Playwright) on a throw-away database: the setup wizard with its error cases, every page in three languages, roles and 403s, the clock rules (QR, GPS, selfie, lockouts), file import, leaves, holidays, manual punches, day edits, salary payment and statements, CSV export, CSRF, the activity log, Apache under a sub-folder, and no horizontal overflow on a 390 px phone for any page in any language. The employee portal got its own run (85 checks): sign-in and lockout, requesting / withdrawing / approving / rejecting leave and its effect on attendance, balance across two years, "cannot touch somebody else's statement or request", PIN change, switching the portal off, network limit, audit entries, and the three languages on a phone. The upgrade of an older database (`Migrator`) was tested by downgrading a database and loading a page, twice. Those browser scripts are not part of the repository.
 
-The entrance camera was tested in Chrome with a **fake webcam** (Chrome plays a video file as the camera): photos of three people were enrolled through the real enrolment page (5 samples each, refusal without the consent tick, refusal of a face already enrolled under another name), then the guard's page was left running on a looped video showing people arriving: a new photo of each person (recognised), a stranger (not recognised), a printed-badge QR code (recorded), a QR code that is not a badge (ignored), the same person twice ("already recorded"). Checked: the page wakes up on movement, the right rows in the log and the right punches (method `face` / `card`), the right recorded sentence in Arabic and in English, the guard's limits (403 / redirect on every other page, 419 without the token), the upgrade of an older database, the layout on a tablet, a phone, in dark mode and in Arabic. On 37 photos of 13 people (celebrity photos at different ages and lights, a much harder case than one camera at one door) the face distances were: same person 0.24 to 0.57, two different people at least 0.68, so the default limit 0.50 accepted no wrong person in 597 different-person pairs. Suspensions and badges were checked the same way (34 checks): the three status buttons, a past end date refused, the automatic end of a suspension, the refusal on the web clock, the portal and the entrance camera (by badge and by face, with the red screen and the recorded sentence), a cancelled badge, the dashboard warning, the PDF page sizes, Arabic right-to-left cards. What could **not** be checked: the spoken sentences were never listened to (only that the right file is played), a real webcam in a real doorway, and hand recognition on many real hands.
+The entrance camera was tested in Chrome with a **fake webcam** (Chrome plays a video file as the camera): photos of three people were enrolled through the real enrolment page (5 samples each, refusal without the consent tick, refusal of a face already enrolled under another name), then the guard's page was left running on a looped video showing people arriving: a new photo of each person (recognised), a stranger (not recognised), a printed-badge QR code (recorded), a QR code that is not a badge (ignored), the same person twice ("already recorded"). Checked: the page wakes up on movement, the right rows in the log and the right punches (method `face` / `card`), the right recorded sentence in Arabic and in English, the guard's limits (403 / redirect on every other page, 419 without the token), the upgrade of an older database, the layout on a tablet, a phone, in dark mode and in Arabic. On 37 photos of 13 people (celebrity photos at different ages and lights, a much harder case than one camera at one door) the face distances were: same person 0.24 to 0.57, two different people at least 0.68, so the default limit 0.50 accepted no wrong person in 597 different-person pairs. Suspensions and badges were checked the same way (34 checks): the three status buttons, a past end date refused, the automatic end of a suspension, the refusal on the web clock, the portal and the entrance camera (by badge and by face, with the red screen and the recorded sentence), a cancelled badge, the dashboard warning, the PDF page sizes, Arabic right-to-left cards. The security fixes, the access messages, the temporary PIN and the A4 sheets were checked in the same way (about 60 browser checks, plus the 25 checks of `adms_test.sh`, which now also proves that a stranger's terminal is refused by default). What could **not** be checked: the spoken sentences were never listened to (only that the right file is played), a real webcam in a real doorway, and hand recognition on many real hands.
 
 ---
 

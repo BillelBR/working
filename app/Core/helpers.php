@@ -212,3 +212,24 @@ function distance_m(float $lat1, float $lng1, float $lat2, float $lng2): float
     $a = sin($dp / 2) ** 2 + cos($p1) * cos($p2) * sin($dl / 2) ** 2;
     return 2 * $r * asin(min(1, sqrt($a)));
 }
+
+/** A phone number as WhatsApp and SMS want it: digits with the country code, no plus. 0550 12 34 56 -> 213550123456. null when it cannot be a phone number. */
+function phone_international(string $phone, string $country = '213'): ?string
+{
+    $raw = trim($phone);
+    $plus = str_starts_with($raw, '+');
+    $d = preg_replace('/\D+/', '', $raw) ?? '';
+    if ($d === '') {
+        return null;
+    }
+    if ($plus) {
+        // already international
+    } elseif (str_starts_with($d, '00')) {
+        $d = substr($d, 2);
+    } elseif (str_starts_with($d, '0')) {
+        $d = $country . substr($d, 1);
+    } elseif (!str_starts_with($d, $country)) {
+        $d = $country . $d;
+    }
+    return preg_match('/^[1-9]\d{7,14}$/', $d) === 1 ? $d : null;
+}

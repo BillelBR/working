@@ -11,6 +11,9 @@
     });
   }
 
+  var bar = document.getElementById('printed-bar');
+  window.addEventListener('afterprint', function () { if (bar) bar.hidden = false; });
+
   var form = document.getElementById('badge-form');
   if (!form) return;
   var boxes = function () { return Array.prototype.slice.call(form.querySelectorAll('input[type=checkbox][name="sel[]"]')); };

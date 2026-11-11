@@ -10,6 +10,13 @@ final class PunchService
 {
     public const METHODS = ['finger', 'face', 'palm', 'card', 'pin', 'web', 'manual', 'import', 'other'];
 
+    /** "007" and "7" are the same number. */
+    public static function normalizeCode(string $code): string
+    {
+        $code = trim($code);
+        return ctype_digit($code) ? (ltrim($code, '0') === '' ? '0' : ltrim($code, '0')) : $code;
+    }
+
     public static function findEmployeeId(string $code): ?int
     {
         $code = trim($code);
@@ -42,6 +49,9 @@ final class PunchService
         $method = in_array($method, self::METHODS, true) ? $method : 'other';
         $direction = in_array($direction, ['in', 'out', 'unknown'], true) ? $direction : 'unknown';
         $empId = self::findEmployeeId($code);
+        if ($empId !== null && !in_array($method, ['manual', 'import'], true) && Db::val('SELECT status FROM employees WHERE id = ?', [$empId]) !== 'active') {
+            return ['inserted' => false, 'employee_id' => $empId, 'id' => 0, 'reason' => 'inactive'];
+        }
         $st = Db::q(
             'INSERT IGNORE INTO punches (employee_id, device_user_id, punched_at, device_id, direction, method, meta, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [$empId, $code, date('Y-m-d H:i:s', $ts), $deviceId, $direction, $method,

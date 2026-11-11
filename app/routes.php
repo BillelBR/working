@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Controllers\AccessController;
 use App\Controllers\AttendanceController;
 use App\Controllers\AuditController;
 use App\Controllers\AuthController;
@@ -42,6 +43,9 @@ return static function (Router $r): void {
     $r->get('/employees/view', [EmployeeController::class, 'show']);
     $r->post('/employees/save', [EmployeeController::class, 'save']);
     $r->post('/employees/pin', [EmployeeController::class, 'pin']);
+    $r->get('/employees/access', [AccessController::class, 'index']);
+    $r->post('/employees/access/send', [AccessController::class, 'send']);
+    $r->get('/employees/access/message', [AccessController::class, 'message']);
     $r->post('/employees/status', [EmployeeController::class, 'status']);
     $r->post('/employees/department', [EmployeeController::class, 'department']);
 
@@ -55,6 +59,7 @@ return static function (Router $r): void {
     $r->post('/employees/biometrics/save', [GateController::class, 'enrollSave'], ['roles' => ['admin', 'hr']]);
     $r->post('/employees/biometrics/delete', [GateController::class, 'enrollDelete'], ['roles' => ['admin', 'hr']]);
     $r->get('/employees/badges', [GateController::class, 'badges'], ['roles' => ['admin', 'hr']]);
+    $r->post('/employees/badges/printed', [GateController::class, 'badgesPrinted'], ['roles' => ['admin', 'hr']]);
     $r->post('/employees/badge/reissue', [GateController::class, 'reissue'], ['roles' => ['admin', 'hr']]);
 
     // shifts

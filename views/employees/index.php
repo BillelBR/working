@@ -2,6 +2,7 @@
 <div class="page-head">
   <div class="grow"><h1><?= e(t('nav.employees')) ?></h1><p><?= e(t('employees.count', ['n' => count($rows)])) ?></p></div>
   <button type="button" class="btn" data-dialog="dlg-deps"><?= icon('layers') ?> <?= e(t('employees.departments')) ?></button>
+  <a class="btn" href="<?= e(url('employees/access')) ?>"><?= icon('send') ?> <?= e(t('access.title')) ?></a>
   <a class="btn" href="<?= e(url('employees/badges')) ?>"><?= icon('qr') ?> <?= e(t('gate.b_open')) ?></a>
   <a class="btn primary" href="<?= e(url('employees/edit')) ?>"><?= icon('plus') ?> <?= e(t('employees.new')) ?></a>
 </div>

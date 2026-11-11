@@ -9,6 +9,17 @@ q() { "$MYSQL" -u root "$DB" -N -B -e "$1"; }
 pass=0; fail=0
 ok() { if [ "$2" = "$3" ]; then pass=$((pass+1)); echo "  ok   $1"; else fail=$((fail+1)); echo "  FAIL $1   got [$2] want [$3]"; fi; }
 
+echo "== by default a new terminal waits for approval (a stranger on the network cannot punch)"
+SN0="STRANGER$RANDOM"
+curl -s "$BASE/iclock/cdata?SN=$SN0" > /dev/null
+ok "not approved by itself" "$(q "SELECT approved FROM devices WHERE serial='$SN0'")" "0"
+code=$(printf "1	$(date +%Y-%m-%d) 08:00:00	0	1	0
+" | curl -s -o /dev/null -w "%{http_code}" -X POST --data-binary @- "$BASE/iclock/cdata?SN=$SN0&table=ATTLOG")
+ok "its punches are refused (403)" "$code" "403"
+q "DELETE FROM devices WHERE serial='$SN0'"
+# the rest of this test pretends to be a terminal the administrator has allowed: the option "approve terminals of the local network by themselves" is switched on
+q "REPLACE INTO settings (k, v) VALUES ('auto_approve_devices', '1')"
+
 SN="TEST$RANDOM"
 echo "== a new terminal says hello (serial $SN)"
 body=$(curl -s "$BASE/iclock/cdata?SN=$SN&options=all&pushver=2.4.1&language=69")

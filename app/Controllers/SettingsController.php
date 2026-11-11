@@ -99,6 +99,8 @@ final class SettingsController
         }
         $fd = str_replace(',', '.', post('gate_face_distance', '0.50'));
         $set['gate_face_distance'] = is_numeric($fd) ? (string) max(0.30, min(0.60, (float) $fd)) : '0.50';
+        $cc = preg_replace('/\D+/', '', post('phone_country', '213')) ?? '';
+        $set['phone_country'] = $cc !== '' && strlen($cc) <= 4 ? $cc : '213';
         $set['badge_color'] = preg_match('/^#[0-9a-fA-F]{6}$/', post('badge_color')) ? strtolower(post('badge_color')) : '#5b45f0';
         $set['badge_note'] = mb_substr(post('badge_note'), 0, 160);
         $logo = self::saveLogo($errors);

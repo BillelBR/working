@@ -32,7 +32,7 @@ final class GateService
 
     private static function badgeMac(int $id, int $ver): string
     {
-        $mac = hash_hmac('sha256', 'badge:' . $id . ':' . $ver, (string) Config::get('secret', ''), true);
+        $mac = hash_hmac('sha256', 'badge:' . $id . ':' . $ver, Config::secret(), true);
         return substr(rtrim(strtr(base64_encode($mac), '+/', '-_'), '='), 0, 12);
     }
 
@@ -178,6 +178,10 @@ final class GateService
         if (!in_array($method, ['qr', 'face', 'hand'], true) || !self::enabled($method)) {
             return ['ok' => false, 'status' => 'disabled'];
         }
+        // a brake: a door sees a few failures at most; hundreds in a few minutes is somebody (or something) guessing
+        if ($userId !== null && (int) Db::val("SELECT COUNT(*) FROM gate_log WHERE user_id = ? AND result = 'unknown' AND at >= ?", [$userId, date('Y-m-d H:i:s', time() - 300)]) >= 40) {
+            return ['ok' => false, 'status' => 'refused'];
+        }
         $emp = null;
         $score = null;
         if ($method === 'qr') {
@@ -206,7 +210,7 @@ final class GateService
         if ($emp['status'] !== 'active') {                     // suspended or left: no punch, a clear answer, and a trace (with the photo) for HR
             $why = $emp['status'] === 'suspended' ? 'suspended' : 'left';
             self::log($method, $why, (int) $emp['id'], $score, $photo, $userId);
-            return ['ok' => false, 'status' => $why, 'name' => $name, 'first' => $emp['first_name'], 'reason' => (string) ($emp['status_note'] ?? '')];
+            return ['ok' => false, 'status' => $why, 'name' => $name, 'first' => $emp['first_name']];
         }
 
         $now = time();

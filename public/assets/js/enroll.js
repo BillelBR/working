@@ -61,7 +61,7 @@
     if (res.ok) {
       say(res.message, 'ok');
       var cell = $(kind === 'face' ? 'e-faces' : 'e-hands');
-      if (cell) cell.innerHTML = '<span class="badge ok">' + res.message + '</span>';
+      if (cell) { cell.textContent = ''; var bd = document.createElement('span'); bd.className = 'badge ok'; bd.textContent = res.message; cell.appendChild(bd); }
       root.setAttribute('data-saved-' + kind, String(res.saved));
     } else { say(res.message, 'err'); setDots(0); }
     busy = false; faceBtn.disabled = false; if (handBtn && cfg.hand) handBtn.disabled = false;

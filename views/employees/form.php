@@ -39,7 +39,7 @@ $inv = static fn (string $k): string => isset($errors[$k]) ? ' invalid' : '';
   <section class="card card-pad stack">
     <h2><?= e(t('employees.s_clock')) ?></h2>
     <div class="form-grid">
-      <div class="field"><label for="pin"><?= e(t('employees.pin')) ?></label><input class="input num<?= $inv('pin') ?>" id="pin" name="pin" inputmode="numeric" pattern="\d{4,8}" maxlength="8" autocomplete="new-password" dir="ltr" placeholder="<?= $e['pin_hash'] ? '••••' : '' ?>">
+      <div class="field"><label for="pin"><?= e(t('employees.pin')) ?></label><input class="input num<?= $inv('pin') ?>" id="pin" name="pin" inputmode="numeric" pattern="\d{6,8}" maxlength="8" autocomplete="new-password" dir="ltr" placeholder="<?= $e['pin_hash'] ? '••••' : '' ?>">
         <span class="hint"><?= e($e['pin_hash'] ? t('employees.pin_keep') : t('employees.pin_hint')) ?></span><?= field_error($errors, 'pin') ?></div>
       <div class="field wide"><label for="notes"><?= e(t('employees.notes')) ?></label><textarea class="input" id="notes" name="notes" maxlength="2000"><?= e($g('notes')) ?></textarea></div>
     </div>
