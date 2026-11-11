@@ -13,7 +13,7 @@ use App\Core\Settings;
  */
 final class Migrator
 {
-    public const LATEST = 6;
+    public const LATEST = 7;
 
     public static function run(): void
     {
@@ -41,6 +41,23 @@ final class Migrator
     private static function hasIndex(string $table, string $index): bool
     {
         return (int) Db::val('SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?', [$table, $index]) > 0;
+    }
+
+    /** 7: filters saved by each person, and the notifications inbox. */
+    private static function step7(): void
+    {
+        if (!self::hasColumn('users', 'notif_seen_id')) {
+            Db::pdo()->exec('ALTER TABLE users ADD COLUMN notif_seen_id BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER last_login');
+        }
+        Db::pdo()->exec("CREATE TABLE IF NOT EXISTS saved_views (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id INT UNSIGNED NOT NULL, page VARCHAR(30) NOT NULL, name VARCHAR(60) NOT NULL,
+            query VARCHAR(500) NOT NULL, created_at DATETIME NOT NULL, UNIQUE KEY uq_view_name (user_id, page, name),
+            CONSTRAINT fk_view_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        Db::pdo()->exec("CREATE TABLE IF NOT EXISTS notifications (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, kind VARCHAR(30) NOT NULL, level VARCHAR(5) NOT NULL DEFAULT 'info', dedupe VARCHAR(80) NOT NULL,
+            params VARCHAR(500) NULL, link VARCHAR(120) NULL, created_at DATETIME NOT NULL, UNIQUE KEY uq_notif_dedupe (dedupe), KEY ix_notif_time (created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     }
 
     /** 6: proof of life (a photo held in front of the camera must not work). */

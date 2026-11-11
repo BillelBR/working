@@ -230,7 +230,15 @@ final class GateController
             'SELECT g.*, e.first_name, e.last_name FROM gate_log g LEFT JOIN employees e ON e.id = g.employee_id'
             . ($f === 'blocked' ? " WHERE g.result IN ('suspended', 'left')" : (in_array($f, ['ok', 'unknown', 'duplicate', 'inactive', 'suspended', 'left', 'notlive'], true) ? ' WHERE g.result = ' . Db::pdo()->quote($f) : '')) . ' ORDER BY g.id DESC LIMIT 200'
         );
-        View::render('gate/log', ['title' => t('gate.log_title'), 'active' => 'gatelog', 'rows' => $rows, 'f' => $f]);
+        $counts = ['' => 0, 'ok' => 0, 'unknown' => 0, 'duplicate' => 0, 'blocked' => 0, 'notlive' => 0];
+        foreach (Db::all('SELECT result, COUNT(*) AS n FROM gate_log GROUP BY result') as $c) {
+            $k = in_array($c['result'], ['suspended', 'left'], true) ? 'blocked' : $c['result'];
+            if (isset($counts[$k])) {
+                $counts[$k] += (int) $c['n'];
+            }
+            $counts[''] += (int) $c['n'];
+        }
+        View::render('gate/log', ['title' => t('gate.log_title'), 'active' => 'gatelog', 'rows' => $rows, 'f' => $f, 'counts' => $counts]);
     }
 
     public static function photo(): void

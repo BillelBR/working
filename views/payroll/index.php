@@ -8,6 +8,7 @@ $methods = \App\Services\PayrollService::METHODS;
   <a class="btn icon-only" href="<?= e(url('payroll?period=' . $prev)) ?>" aria-label="<?= e(t('common.previous')) ?>"><?= icon('chev-left', 'flip') ?></a>
   <b class="num"><?= e($period) ?></b>
   <a class="btn icon-only" href="<?= e(url('payroll?period=' . $next)) ?>" aria-label="<?= e(t('common.next')) ?>"><?= icon('chev-right', 'flip') ?></a>
+  <?php $svPage = 'payroll'; require ROOT . '/views/partials/saved_views.php'; ?>
   <?php if ((int) $totals['n_paid'] > 0) : ?><a class="btn" href="<?= e(url('payroll/statement?period=' . $period)) ?>" target="_blank" rel="noopener"><?= icon('print') ?> <?= e(t('payroll.print_all')) ?></a><?php endif; ?>
 </div>
 
@@ -20,7 +21,8 @@ $methods = \App\Services\PayrollService::METHODS;
 </div>
 
 <div class="tabs">
-  <?php foreach (['' => 'common.all', 'due' => 'payroll.to_pay', 'paid' => 'payroll.paid'] as $s => $l) : ?><a href="<?= e(url('payroll?period=' . $period . ($s !== '' ? '&status=' . $s : ''))) ?>" class="<?= $status === $s ? 'on' : '' ?>"><?= e(t($l)) ?></a><?php endforeach; ?>
+  <?php $pc = ['' => (int) $totals['n'], 'due' => (int) $totals['n'] - (int) $totals['n_paid'], 'paid' => (int) $totals['n_paid']];
+  foreach (['' => 'common.all', 'due' => 'payroll.to_pay', 'paid' => 'payroll.paid'] as $s => $l) : ?><a href="<?= e(url('payroll?period=' . $period . ($s !== '' ? '&status=' . $s : ''))) ?>" class="<?= $status === $s ? 'on' : '' ?><?= $pc[$s] === 0 && $s !== '' ? ' zero' : '' ?>"><?= e(t($l)) ?><b class="tab-n"><?= $pc[$s] ?></b></a><?php endforeach; ?>
 </div>
 
 <div class="card"><div class="table-wrap">

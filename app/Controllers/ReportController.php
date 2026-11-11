@@ -6,7 +6,9 @@ namespace App\Controllers;
 use App\Core\Audit;
 use App\Core\Db;
 use App\Core\View;
+use App\Core\I18n;
 use App\Services\AttendanceService;
+use App\Services\XlsxWriter;
 
 final class ReportController
 {
@@ -93,7 +95,28 @@ final class ReportController
     {
         $month = self::month();
         $data = self::build($month, (int) qs('dep'));
-        Audit::log('report.export', null, null, ['month' => $month]);
+        Audit::log('report.export', null, null, ['month' => $month, 'format' => qs('fmt') === 'csv' ? 'csv' : 'xlsx']);
+        if (qs('fmt') !== 'csv') {                                     // the real Excel file: codes as text, totals as numbers
+            $head = array_merge([t('employees.code'), t('employees.name'), t('employees.department')], array_map(static fn (array $d): string => (string) $d['n'], $data['days']),
+                [t('reports.present'), t('reports.absent'), t('reports.leave'), t('reports.late_days'), t('reports.late_min'), t('reports.early_min'), t('reports.overtime_min'), t('reports.worked_min')]);
+            $rows = [];
+            foreach ($data['rows'] as $r) {
+                $line = [$r['emp']['code'], trim($r['emp']['first_name'] . ' ' . $r['emp']['last_name']), (string) $r['emp']['dept']];
+                foreach ($r['cells'] as $c) {
+                    $line[] = $c;
+                }
+                foreach (['present', 'absent', 'leave', 'late_days', 'late_min', 'early_min', 'overtime', 'worked'] as $k) {
+                    $line[] = ['t' => 'n', 'v' => (string) $r['t'][$k]];
+                }
+                $rows[] = $line;
+            }
+            $body = XlsxWriter::build(t('nav.reports') . ' ' . $month, $head, $rows, I18n::dir() === 'rtl');
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header('Content-Disposition: attachment; filename="attendance-' . $month . '.xlsx"');
+            header('Content-Length: ' . strlen($body));
+            echo $body;
+            exit;
+        }
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="attendance-' . $month . '.csv"');
         $out = fopen('php://output', 'w');

@@ -1,18 +1,21 @@
 <?php /** @var array $rows @var string $q @var int $dep @var string $status @var array $departments */ ?>
 <div class="page-head">
   <div class="grow"><h1><?= e(t('nav.employees')) ?></h1><p><?= e(t('employees.count', ['n' => count($rows)])) ?></p></div>
+  <?php $svPage = 'employees'; require ROOT . '/views/partials/saved_views.php'; ?>
   <button type="button" class="btn" data-dialog="dlg-deps"><?= icon('layers') ?> <?= e(t('employees.departments')) ?></button>
   <a class="btn" href="<?= e(url('employees/access')) ?>"><?= icon('send') ?> <?= e(t('access.title')) ?></a>
   <a class="btn" href="<?= e(url('employees/badges')) ?>"><?= icon('qr') ?> <?= e(t('gate.b_open')) ?></a>
   <a class="btn primary" href="<?= e(url('employees/edit')) ?>"><?= icon('plus') ?> <?= e(t('employees.new')) ?></a>
 </div>
 
-<form class="filters" method="get" action="<?= e(url('employees')) ?>">
+<div class="tabs">
+  <?php foreach (['active' => 'employees.active', 'suspended' => 'employees.suspended', 'inactive' => 'employees.inactive', 'all' => 'common.all'] as $s => $l) : ?><a href="<?= e(url('employees?status=' . $s . ($q !== '' ? '&q=' . rawurlencode($q) : '') . ($dep ? '&dep=' . $dep : ''))) ?>" class="<?= $status === $s ? 'on' : '' ?><?= $counts[$s] === 0 && $s !== 'all' ? ' zero' : '' ?>"><?= e(t($l)) ?><b class="tab-n"><?= (int) $counts[$s] ?></b></a><?php endforeach; ?>
+</div>
+
+<form class="filters" method="get" action="<?= e(url('employees')) ?>"><input type="hidden" name="status" value="<?= e($status) ?>">
   <div class="field" style="flex:1;min-width:220px"><label for="q"><?= e(t('common.search')) ?></label><input class="input" id="q" name="q" value="<?= e($q) ?>" placeholder="<?= e(t('employees.search_ph')) ?>"></div>
   <div class="field"><label for="dep"><?= e(t('employees.department')) ?></label>
     <select class="input" id="dep" name="dep" data-autosubmit><option value="0"><?= e(t('common.all')) ?></option><?php foreach ($departments as $d) : ?><option value="<?= (int) $d['id'] ?>"<?= sel($dep, $d['id']) ?>><?= e($d['name']) ?></option><?php endforeach; ?></select></div>
-  <div class="field"><label for="status"><?= e(t('employees.status')) ?></label>
-    <select class="input" id="status" name="status" data-autosubmit><option value="active"<?= sel($status, 'active') ?>><?= e(t('employees.active')) ?></option><option value="suspended"<?= sel($status, 'suspended') ?>><?= e(t('employees.suspended')) ?></option><option value="inactive"<?= sel($status, 'inactive') ?>><?= e(t('employees.inactive')) ?></option><option value="all"<?= sel($status, 'all') ?>><?= e(t('common.all')) ?></option></select></div>
   <button class="btn" type="submit"><?= icon('search') ?> <?= e(t('common.search')) ?></button>
 </form>
 

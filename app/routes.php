@@ -18,6 +18,9 @@ use App\Controllers\PayrollController;
 use App\Controllers\PortalController;
 use App\Controllers\ReportController;
 use App\Controllers\SettingsController;
+use App\Controllers\ViewsController;
+use App\Controllers\NotificationController;
+use App\Controllers\ExportController;
 use App\Controllers\ShiftController;
 use App\Core\Router;
 
@@ -101,6 +104,15 @@ return static function (Router $r): void {
     $r->post('/payroll/pay', [PayrollController::class, 'pay']);
     $r->post('/payroll/reopen', [PayrollController::class, 'reopen'], $admin);
     $r->get('/payroll/statement', [PayrollController::class, 'statement']);
+
+    // saved filters, export to Excel / PDF, notifications
+    $staff = ['roles' => ['admin', 'hr']];
+    $r->post('/views/save', [ViewsController::class, 'save'], $staff);
+    $r->post('/views/delete', [ViewsController::class, 'delete'], $staff);
+    $r->post('/export', [ExportController::class, 'table'], $staff);
+    $r->get('/notifications', [NotificationController::class, 'index'], $staff);
+    $r->get('/notifications/poll', [NotificationController::class, 'poll'], $staff);
+    $r->post('/notifications/seen', [NotificationController::class, 'seen'], $staff);
 
     // reports
     $r->get('/reports', [ReportController::class, 'monthly']);

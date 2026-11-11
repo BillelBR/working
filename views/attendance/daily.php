@@ -11,11 +11,12 @@ $qsf = static fn (string $f): string => 'attendance?date=' . $date . ($dep ? '&d
   <a class="btn icon-only" href="<?= e(url('attendance?date=' . $prev)) ?>" aria-label="<?= e(t('common.previous')) ?>"><?= icon('chev-left', 'flip') ?></a>
   <form method="get" action="<?= e(url('attendance')) ?>" class="row"><input class="input" type="date" name="date" value="<?= e($date) ?>" max="<?= e(date('Y-m-d')) ?>" data-autosubmit aria-label="<?= e(t('common.date')) ?>" style="width:auto"></form>
   <?php if (!$isToday) : ?><a class="btn icon-only" href="<?= e(url('attendance?date=' . $next)) ?>" aria-label="<?= e(t('common.next')) ?>"><?= icon('chev-right', 'flip') ?></a><?php endif; ?>
+  <?php $svPage = 'attendance'; require ROOT . '/views/partials/saved_views.php'; ?>
   <button type="button" class="btn" data-dialog="dlg-recalc"><?= icon('clock') ?> <?= e(t('attendance.recalc')) ?></button>
 </div>
 
 <div class="tabs">
-  <?php foreach ($filters as $f => $label) : ?><a href="<?= e(url($qsf($f))) ?>" class="<?= $filter === $f ? 'on' : '' ?>"><?= e(t($label)) ?></a><?php endforeach; ?>
+  <?php foreach ($filters as $f => $label) : ?><a href="<?= e(url($qsf($f))) ?>" class="<?= $filter === $f ? 'on' : '' ?><?= ($counts[$f] ?? 0) === 0 && $f !== '' ? ' zero' : '' ?>"><?= e(t($label)) ?><b class="tab-n"><?= (int) ($counts[$f] ?? 0) ?></b></a><?php endforeach; ?>
   <form method="get" action="<?= e(url('attendance')) ?>" style="margin-inline-start:auto"><input type="hidden" name="date" value="<?= e($date) ?>"><input type="hidden" name="f" value="<?= e($filter) ?>">
     <select class="input" name="dep" data-autosubmit style="width:auto;min-height:34px;padding:4px 10px" aria-label="<?= e(t('employees.department')) ?>"><option value="0"><?= e(t('employees.department')) ?>: <?= e(t('common.all')) ?></option><?php foreach ($departments as $d) : ?><option value="<?= (int) $d['id'] ?>"<?= sel($dep, $d['id']) ?>><?= e($d['name']) ?></option><?php endforeach; ?></select></form>
 </div>

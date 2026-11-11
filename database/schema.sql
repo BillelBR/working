@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
   lang CHAR(2) NULL,
   active TINYINT(1) NOT NULL DEFAULT 1,
   last_login DATETIME NULL,
+  notif_seen_id BIGINT UNSIGNED NOT NULL DEFAULT 0,        -- the last notification this person has seen
   created_at DATETIME NOT NULL,
   UNIQUE KEY uq_users_username (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -262,4 +263,29 @@ CREATE TABLE IF NOT EXISTS employee_suspensions (
   created_at DATETIME NOT NULL,
   KEY ix_susp_emp (employee_id, start_date),
   CONSTRAINT fk_susp_emp FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Filters a person saved on a list (the address of the list with its filters), one set per person.
+CREATE TABLE IF NOT EXISTS saved_views (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  page VARCHAR(30) NOT NULL,                            -- attendance, employees, punches, payroll, gatelog
+  name VARCHAR(60) NOT NULL,
+  query VARCHAR(500) NOT NULL,                          -- the query string without the page's own path
+  created_at DATETIME NOT NULL,
+  UNIQUE KEY uq_view_name (user_id, page, name),
+  CONSTRAINT fk_view_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Things the managers should know about. The text is not stored: only the kind and its numbers, so each person reads it in their own language.
+CREATE TABLE IF NOT EXISTS notifications (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  kind VARCHAR(30) NOT NULL,                            -- leave_request, unmatched, device_offline, suspension_end, payroll_due, gate_alert
+  level VARCHAR(5) NOT NULL DEFAULT 'info',             -- info, warn, bad
+  dedupe VARCHAR(80) NOT NULL,                          -- the same thing is told once (for example one per device per day)
+  params VARCHAR(500) NULL,                             -- JSON with the numbers and names the sentence needs
+  link VARCHAR(120) NULL,                               -- where the notification leads, relative to the site
+  created_at DATETIME NOT NULL,
+  UNIQUE KEY uq_notif_dedupe (dedupe),
+  KEY ix_notif_time (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

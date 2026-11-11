@@ -1,6 +1,7 @@
 <?php /** @var array $rows @var string $from @var string $to @var int $emp @var string $src @var array $employees @var array $devices @var array $unmatched */ ?>
 <div class="page-head">
   <div class="grow"><h1><?= e(t('nav.punches')) ?></h1><p><?= e(t('punches.intro')) ?></p></div>
+  <?php $svPage = 'punches'; require ROOT . '/views/partials/saved_views.php'; ?>
   <button type="button" class="btn primary" data-dialog="dlg-add"><?= icon('plus') ?> <?= e(t('punches.add')) ?></button>
 </div>
 
@@ -9,16 +10,18 @@
   <?php foreach ($unmatched as $u) : ?><a href="<?= e(url('employees/edit?code=' . rawurlencode((string) $u['device_user_id']))) ?>" class="badge warn num" style="margin-inline-end:4px">#<?= e($u['device_user_id']) ?> ×<?= (int) $u['n'] ?></a><?php endforeach; ?></span></div>
 <?php endif; ?>
 
-<form class="filters" method="get" action="<?= e(url('punches')) ?>">
+<?php $pq = 'punches?from=' . $from . '&to=' . $to . ($emp ? '&emp=' . $emp : '');
+$chips = ['' => t('common.all'), 'web' => t('punches.source_web'), 'manual' => t('punches.source_manual'), 'unmatched' => t('punches.unmatched')];
+foreach ($devices as $d) { $chips[(string) $d['id']] = (string) $d['name']; } ?>
+<div class="tabs">
+  <?php foreach ($chips as $k => $label) : ?><a href="<?= e(url($pq . ($k !== '' ? '&src=' . $k : ''))) ?>" class="<?= $src === (string) $k ? 'on' : '' ?><?= ($counts[(string) $k] ?? 0) === 0 && $k !== '' ? ' zero' : '' ?>"><?= e($label) ?><b class="tab-n"><?= (int) ($counts[(string) $k] ?? 0) ?></b></a><?php endforeach; ?>
+</div>
+
+<form class="filters" method="get" action="<?= e(url('punches')) ?>"><input type="hidden" name="src" value="<?= e($src) ?>">
   <div class="field"><label for="f"><?= e(t('leaves.from')) ?></label><input class="input" id="f" type="date" name="from" value="<?= e($from) ?>"></div>
   <div class="field"><label for="t"><?= e(t('leaves.to')) ?></label><input class="input" id="t" type="date" name="to" value="<?= e($to) ?>"></div>
   <div class="field"><label for="emp"><?= e(t('employees.name')) ?></label>
     <select class="input" id="emp" name="emp"><option value="0"><?= e(t('common.all')) ?></option><?php foreach ($employees as $e) : ?><option value="<?= (int) $e['id'] ?>"<?= sel($emp, $e['id']) ?>><?= e(person_name($e)) ?> (#<?= e($e['code']) ?>)</option><?php endforeach; ?></select></div>
-  <div class="field"><label for="src"><?= e(t('punches.source')) ?></label>
-    <select class="input" id="src" name="src">
-      <option value=""><?= e(t('common.all')) ?></option><option value="web"<?= sel($src, 'web') ?>><?= e(t('punches.source_web')) ?></option><option value="manual"<?= sel($src, 'manual') ?>><?= e(t('punches.source_manual')) ?></option>
-      <option value="unmatched"<?= sel($src, 'unmatched') ?>><?= e(t('punches.unmatched')) ?></option>
-      <?php foreach ($devices as $d) : ?><option value="<?= (int) $d['id'] ?>"<?= sel($src, $d['id']) ?>><?= e($d['name']) ?></option><?php endforeach; ?></select></div>
   <button class="btn" type="submit"><?= icon('search') ?> <?= e(t('common.search')) ?></button>
 </form>
 

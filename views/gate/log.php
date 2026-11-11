@@ -3,10 +3,11 @@ $tabs = ['' => 'common.all', 'ok' => 'gate.r_ok', 'unknown' => 'gate.r_unknown',
 ?>
 <div class="page-head">
   <div class="grow"><h1><?= e(t('gate.log_title')) ?></h1><p><?= e(t('gate.log_intro')) ?></p></div>
+  <?php $svPage = 'gatelog'; require ROOT . '/views/partials/saved_views.php'; ?>
   <a class="btn primary" href="<?= e(url('gate')) ?>" target="_blank" rel="noopener"><?= icon('door') ?> <?= e(t('nav.gate')) ?></a>
 </div>
 <div class="tabs">
-  <?php foreach ($tabs as $k => $label) : ?><a href="<?= e(url('gate/log' . ($k !== '' ? '?r=' . $k : ''))) ?>" class="<?= $f === $k ? 'on' : '' ?>"><?= e(t($label)) ?></a><?php endforeach; ?>
+  <?php foreach ($tabs as $k => $label) : ?><a href="<?= e(url('gate/log' . ($k !== '' ? '?r=' . $k : ''))) ?>" class="<?= $f === $k ? 'on' : '' ?><?= ($counts[$k] ?? 0) === 0 && $k !== '' ? ' zero' : '' ?>"><?= e(t($label)) ?><b class="tab-n"><?= (int) ($counts[$k] ?? 0) ?></b></a><?php endforeach; ?>
 </div>
 <div class="card"><div class="table-wrap">
 <?php if (!$rows) : ?><div class="empty"><?= e(t('gate.log_none')) ?></div><?php else : ?>

@@ -41,7 +41,19 @@ final class EmployeeController
             . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY e.first_name, e.last_name LIMIT 500',
             array_merge([date('Y-m-d')], $args)
         );
+        // the number on every status button: same search and department, whatever the status chosen
+        $cw = array_filter($where, static fn (string $w): bool => !str_starts_with($w, 'e.status'));
+        $counts = ['all' => 0, 'active' => 0, 'suspended' => 0, 'inactive' => 0];
+        $cargs = $q !== '' ? array_slice($args, 0, 5) : [];
+        if ($dep > 0) {
+            $cargs[] = $dep;
+        }
+        foreach (Db::all('SELECT e.status AS st, COUNT(*) AS n FROM employees e' . ($cw ? ' WHERE ' . implode(' AND ', $cw) : '') . ' GROUP BY e.status', $cargs) as $c) {
+            $counts[$c['st']] = (int) $c['n'];
+            $counts['all'] += (int) $c['n'];
+        }
         View::render('employees/index', [
+            'counts' => $counts,
             'title' => t('nav.employees'), 'active' => 'employees', 'rows' => $rows, 'q' => $q, 'dep' => $dep, 'status' => $status,
             'departments' => Db::all('SELECT d.*, (SELECT COUNT(*) FROM employees e WHERE e.department_id = d.id) AS n FROM departments d ORDER BY d.name'),
         ]);

@@ -19,6 +19,7 @@ Each company installs **its own copy on a computer of its own** (XAMPP on Window
 3. [Installation](#3-installation)
    * [3.5 The desktop application (Attendance.exe)](#35-the-desktop-application-attendanceexe)
 4. [Day-to-day use](#4-day-to-day-use)
+   * [4.2 Status buttons and saved filters](#42-status-buttons-with-their-numbers-and-saved-filters), [4.3 Export](#43-export-real-excel-pdf-csv), [4.4 Notifications](#44-notifications)
 5. [How it works: the big picture](#5-how-it-works-the-big-picture)
 6. [How the daily result is calculated](#6-how-the-daily-result-is-calculated)
 7. [Connecting attendance devices](#7-connecting-attendance-devices)
@@ -51,7 +52,7 @@ Each company installs **its own copy on a computer of its own** (XAMPP on Window
 | **Time rules** | Shifts (hours, working days, break, grace for late / early, overtime threshold), one-day exceptions and rotations, public holidays, leaves. |
 | **Employee portal** | Employees sign in at `/me` with their number and PIN: today, their attendance of any month, annual leave balance, **leave requests** (HR approves or rejects), paid salary statements, change of PIN. |
 | **Salary payments** | Not a payroll engine. A line per employee and month appears when the pay day arrives; mark it paid, print the statement. |
-| **Reports** | Monthly sheet (employee x day), totals, CSV export for Excel, print. |
+| **Reports** | Monthly sheet (employee x day), totals, Excel (.xlsx) and CSV export, print. |
 | **Dashboard** | Who arrived, who is inside, late, absent, on leave; latest punches; 7-day chart; alerts (overdue salaries, silent devices, unknown device numbers, missing punches). Refreshes by itself. |
 | **Safety** | Roles (administrator, HR), activity log of every change, sign-in lock, CSRF protection, nightly backup script. |
 
@@ -178,9 +179,30 @@ A small Windows program (60 KB) so that nobody has to open folders or a black wi
 
 ### 4.1 Lists and calendars
 
-* **Every list** has a toolbar: *search in this list* as you type (accents and case ignored), the **count** ("3 of 12"), **sortable columns** (click a header; numbers, dates, times and text sort correctly, empty cells go last, a row and its hint line stay together), **Compact / Comfortable** density (remembered on this computer), a **sticky header** and its own scroll on long lists, and **Excel / CSV export** of what is on screen (UTF-8 with the mark Excel needs for Arabic and French, formula-looking cells neutralised). It reads the table that is already in the page: nothing to configure.
+* **Every list** has a toolbar: *search in this list* as you type (accents and case ignored), the **count** ("3 of 12"), **sortable columns** (click a header; numbers, dates, times and text sort correctly, empty cells go last, a row and its hint line stay together), **Compact / Comfortable** density (remembered on this computer), a **sticky header** and its own scroll on long lists, and an **Export** menu (a real Excel file, a PDF, or CSV, see 4.3) of what is on screen. It reads the table that is already in the page: nothing to configure.
 * **Every date and month field** is a real calendar: month grid, localised month and weekday names (Algerian month names in Arabic, Latin digits), the week starts on Sunday, **Friday and Saturday are shaded**, days outside the allowed range are disabled (for example the future on the attendance page), keyboard (arrows, PageUp / PageDown, Enter, Esc), *Today* and *Clear*, a **bottom sheet on phones**, and it works inside dialogs. The field underneath is still a normal date field, so forms, validation and "apply by itself" filters behave exactly as before. Filters with a *from* and a *to* (punches, ...) get **quick ranges**: today, yesterday, this week, this month, last 30 days, this year.
 * **Holidays** show the **calendar of the whole year** (12 months, holidays marked with their name, weekends shaded, today ringed) above the list.
+
+### 4.2 Status buttons with their numbers, and saved filters
+
+* **Status buttons carry their number**: *Attendance* (All / Present / Late / Absent / On leave / Missing punch / In progress, for the chosen day and department; someone who punched in and is still at work counts as present, as the list shows), *Employees* (Active / Suspended / Inactive / All, for the current search and department), *Salary payments* (All / To pay / Paid for the month), *Punches* (All / Web page / By hand or file / No employee, and one button per terminal, for the chosen dates and employee), *Entrance log* (per result; *Refused* adds suspended and former employees). The number is the number of rows you get by pressing the button, and a button with 0 is dimmed. The numbers come from the database at each page load, not from the rows shown, so they stay right on long lists.
+* **Saved filters**: on those five lists the **Saved filters** button keeps the filters now on screen under a name ("late in the workshop", "unmatched punches") so that one click brings them back. By default the date or period is *not* kept (the list opens on today / this month); tick the box to keep it. Each person has their own filters (20 per list at most, nobody sees or deletes somebody else's). A saved filter is only a query string stored under a name: applying it is a normal link to the list, the page it leads to is one of the five fixed ones, and the stored pairs are rebuilt from scratch (short names and values only), so it cannot send anyone elsewhere.
+
+### 4.3 Export: real Excel, PDF, CSV
+
+The **Export** menu of every list gives:
+
+* **Excel file (.xlsx)**, a real workbook (written by the platform itself, no library): a violet header row that stays in view, a **filter on every column**, widths that fit, **real dates, real times (hh:mm) and real numbers** (so Excel can sort, filter and sum them; a salary is a number shown as `85 000.00 DZD`), codes with a leading zero kept as text, a sheet that **reads right to left in Arabic**, and a landscape A4 page that prints at the width of the paper. A text that starts with `=` is stored as text and can never run as a formula. The monthly report (*Reports*) has its own *Export* that writes the whole month with the totals as numbers.
+* **PDF file**: the title, the company, the date and the number of rows, a violet header repeated on every page, striped rows, page numbers; A4 portrait, or landscape when the list has more than six columns. Arabic comes out joined and right to left. It is printed by **Microsoft Edge or Google Chrome installed on the computer that runs the platform** (headless, from a small page made on the spot, in a temporary folder that is deleted at once); on a computer without either, the PDF button says so and the Excel file still works. While it prints (2 to 5 seconds) the built-in `php -S` server does nothing else: with Apache this does not matter.
+* **CSV (text)**: as before, UTF-8 with the mark Excel needs.
+
+What is exported is **what is on screen**: after a search, only the matching rows. The page sends its headers and rows (with a type for the dates, times and numbers it recognised) and the server builds the file: nothing is read from the database there, so one can only export what one already sees; the request needs the signed-in session and its CSRF token, at most 5 000 rows and 40 columns, and the export is written to the activity log.
+
+### 4.4 Notifications
+
+The **bell** in the top bar shows how many things you have not seen; it opens **Notifications** (the newest first, new ones highlighted, an *Open* button leading to the right page). The platform looks at its own data (a sweep at most once a minute, when a page asks for the number) and tells, once each: a **leave request** waiting for an answer, **numbers punched on a terminal that are not employees yet** (one message for the whole set), a terminal **waiting for approval**, a terminal **silent for 30 minutes** during work hours (06:00 to 22:00), a **suspension that ended** (reactivate or extend), **salaries overdue** (one message per month), and **doubtful tries at the entrance camera** today (5 or more unknown or not-live, told again when the number doubles). Each person has their own "seen" marker; the entrance guard sees none of it. The text is not stored, only its kind and numbers, so each person reads it in their own language. Messages older than 60 days are removed.
+
+While any page of the platform is open in the browser, new notifications appear as a small message at the corner, and if you press **Desktop notifications** on the Notifications page and allow it, also as a notification of the computer. This works **only while the platform is open in a browser tab** (there is no background service): it is not an SMS or WhatsApp message, and nothing reaches a phone that has the page closed.
 
 ---
 
@@ -503,7 +525,7 @@ This is **tracking, not payroll**: no tax, no social-security calculation, no le
 
 *Reports* shows one row per employee and one column per day of the month with codes: `P` present, `L` present but late, `A` absent, `V` leave, `H` holiday, `I` missing punch, `-` day off; weekends shaded. Totals per employee: days present, absent, days late, late minutes, overtime minutes, worked hours. Filter by department, move month by month, print.
 
-**Export (Excel)** gives a CSV in UTF-8 with a byte-order mark and `;` as separator, which is what Excel expects in French and Arabic settings. Cells that start with `=`, `+`, `-`, `@` are prefixed so a name can never run as a formula.
+**Export (Excel)** gives a real `.xlsx` workbook (day codes as text, totals as numbers, header frozen, filter on, right to left in Arabic); **CSV** is still offered next to it: UTF-8 with a byte-order mark and `;` as separator, which is what Excel expects in French and Arabic settings, with cells that start with `=`, `+`, `-`, `@` prefixed so a name can never run as a formula.
 
 ---
 
@@ -575,6 +597,8 @@ Stored in the `settings` table (key / value). Changed in *Settings*; the default
 | `punches` | **Raw facts**: employee (or `NULL`), device user number, time, device (`0` = web / manual / file), direction, method, JSON details, who created it. Unique key `(device_id, device_user_id, punched_at)` makes every import idempotent |
 | `attendance_days` | **Derived**: one row per employee and day: status, first in, last out, punch count, scheduled / worked / late / early / overtime minutes, anomaly flags, `manual`, note. Primary key `(employee_id, work_date)` |
 | `payments` | One row per employee and month: amounts, due date, status, paid at / by / method, statement number. Unique `(employee_id, period)` |
+| `saved_views` | Filters a person saved on a list: page, name and query string (one set per person) |
+| `notifications` | The inbox: kind, level, a `dedupe` key (each thing is told once), JSON numbers, link. `users.notif_seen_id` is the last one a person has seen |
 | `audit_log` | Who did what, to which record, with details and address |
 
 ---
@@ -585,20 +609,20 @@ Stored in the `settings` table (key / value). Changed in *Settings*; the default
 public/                   the only folder the web server shows
   index.php               front controller (headers, language, routing, error page)
   assets/css/app.css      one stylesheet: light, dark, LTR, RTL (logical properties), phone, print
-  assets/js/              app.js (dialogs, live dashboard), clock.js, kiosk.js, payroll.js, theme.js
+  assets/js/              app.js (dialogs, live dashboard), tables.js (list toolbar and export), extras.js (bell, menus), calendar.js, clock.js, kiosk.js, payroll.js, theme.js
   assets/vendor/qrcode.js QR generator (MIT), drawn in the browser, works offline
 app/
   bootstrap.php           autoloader, helpers, time zone
   routes.php              every route with its role
   Core/                   Config, Db (PDO), Settings, I18n, Auth (staff), EmployeeAuth (portal), Csrf, Router, View, Audit, helpers, ui
-  Controllers/            one class per area (Employee, Attendance, Leave, Payroll, Device, Clock, Portal, Iclock, ...)
-  Services/               AttendanceCalculator (pure), AttendanceService, PunchService, ClockService, PayrollService, LeaveService, Migrator, Installer
+  Controllers/            one class per area (Employee, Attendance, Leave, Payroll, Device, Clock, Portal, Iclock, ...), plus Views (saved filters), Export (xlsx / PDF), Notification
+  Services/               AttendanceCalculator (pure), AttendanceService, PunchService, ClockService, PayrollService, LeaveService, NotificationService, XlsxWriter (Excel files by hand), Migrator, Installer
   Devices/                Adms (push protocol), CsvImporter
 views/                    PHP templates (escaped with e()), layouts (back office, plain pages, employee portal), partials (icon sprite, language switch), portal/
 lang/                     ar.php, fr.php, en.php (flat key => text)
 database/schema.sql       whole schema
 bin/                      install, worker, recalc, backup, check-lang
-tests/                    calc_test.php, parse_test.php, adms_test.sh
+tests/                    calc_test.php, parse_test.php, leave_test.php, gate_test.php, xlsx_test.php, adms_test.sh
 config/config.php         written by the installer (never committed)
 storage/                  logs, backups, selfies (never served)
 ```
@@ -639,6 +663,7 @@ storage/                  logs, backups, selfies (never served)
 * The platform is served over plain **http** on the company network: a person who can listen on that network (shared Wi-Fi) can read PINs and session cookies. Put the computer on a **private network or a separate Wi-Fi**, not the guests' one. For phones that need GPS or selfie, or for any network you do not trust, put https in front (Apache with a certificate).
 * A terminal is recognised by its **serial number**, which is not secret (it is printed on the device). Keep automatic approval **off** and approve each terminal yourself; a stranger on the network who knows an approved serial could still send punches for people who are active. Isolating terminals on their own network (VLAN) solves it.
 * The face has a **proof of life** (head turns, section 8b): a photo does not pass, but a prepared video or a quick swap of several photos of the victim could. The guard standing there and the photo kept with every try are the rest of the protection. The guard account is a trusted account: keep its password private.
+* **Export, saved filters, notifications** (checked in section 19): `/export` is a POST with the CSRF token, for admin and HR only, reads nothing from the database (it only formats what the page sends), refuses more than 5 000 rows or 40 columns, stores text that looks like a formula as text, and prints PDFs by starting the installed Edge / Chrome with fixed arguments (nothing a person types ever becomes an argument; the title only appears, escaped, inside a page that has a CSP forbidding scripts and the network). Saved filters lead only to five fixed pages and are rebuilt from clean name=value pairs. Notifications are for admin and HR (403 for the guard) and show only counts and names the person could already see. The one weak spot: a person with HR rights can ask for many PDFs in a row, and each takes 2 to 5 seconds of the single-threaded built-in server (Apache has no such limit).
 * A person who knows an employee number can make 5 wrong PIN tries and so lock that employee for 15 minutes (the price of lockouts); it is logged.
 * `/lang` changes the language with a plain link (a harmless state change); there is no way to make it do anything else.
 * Keep `config/config.php` private, back up (next section), give the computer a fixed address, and never expose the port to the Internet.
@@ -667,15 +692,16 @@ php tests\calc_test.php        50 checks: every attendance rule (no database)
 php tests\parse_test.php       34 checks: terminal lines, import files, networks, GPS distance
 php tests\leave_test.php       11 checks: leave day counting and the split of a leave across two years
 php tests\gate_test.php         23 checks: who the entrance camera names (faces, hands, look-alikes, strangers, what a browser may send)
+php tests\xlsx_test.php         13 checks: the Excel writer (zip with CRC, XML, real dates / times / numbers, no formula from text, right to left)
 php bin\check-lang.php         the three languages have the same keys and placeholders, and every key used in the code exists
-bash tests/adms_test.sh        23 checks: a simulated terminal talks to a running copy of the platform
+bash tests/adms_test.sh        25 checks: a simulated terminal talks to a running copy of the platform
 ```
 
 `adms_test.sh` needs a running copy (for example `php -S 127.0.0.1:8099 -t public public\index.php`) and a demo installation: `bash tests/adms_test.sh http://127.0.0.1:8099 <database>`.
 
 Beyond these, the platform was exercised in a real browser (Chrome, Playwright) on a throw-away database: the setup wizard with its error cases, every page in three languages, roles and 403s, the clock rules (QR, GPS, selfie, lockouts), file import, leaves, holidays, manual punches, day edits, salary payment and statements, CSV export, CSRF, the activity log, Apache under a sub-folder, and no horizontal overflow on a 390 px phone for any page in any language. The employee portal got its own run (85 checks): sign-in and lockout, requesting / withdrawing / approving / rejecting leave and its effect on attendance, balance across two years, "cannot touch somebody else's statement or request", PIN change, switching the portal off, network limit, audit entries, and the three languages on a phone. The upgrade of an older database (`Migrator`) was tested by downgrading a database and loading a page, twice. Those browser scripts are not part of the repository.
 
-The entrance camera was tested in Chrome with a **fake webcam** (Chrome plays a video file as the camera): photos of three people were enrolled through the real enrolment page (5 samples each, refusal without the consent tick, refusal of a face already enrolled under another name), then the guard's page was left running on a looped video showing people arriving: a new photo of each person (recognised), a stranger (not recognised), a printed-badge QR code (recorded), a QR code that is not a badge (ignored), the same person twice ("already recorded"). Checked: the page wakes up on movement, the right rows in the log and the right punches (method `face` / `card`), the right recorded sentence in Arabic and in English, the guard's limits (403 / redirect on every other page, 419 without the token), the upgrade of an older database, the layout on a tablet, a phone, in dark mode and in Arabic. On 37 photos of 13 people (celebrity photos at different ages and lights, a much harder case than one camera at one door) the face distances were: same person 0.24 to 0.57, two different people at least 0.68, so the default limit 0.50 accepted no wrong person in 597 different-person pairs. Suspensions and badges were checked the same way (34 checks): the three status buttons, a past end date refused, the automatic end of a suspension, the refusal on the web clock, the portal and the entrance camera (by badge and by face, with the red screen and the recorded sentence), a cancelled badge, the dashboard warning, the PDF page sizes, Arabic right-to-left cards. The proof of life was checked end to end with the fake webcam (about 25 checks), the registration checklist and the server side of the proof without a camera (19 checks), and the lists and calendars in Chrome (about 35 checks: search, sort, density, export, date and month pickers, dialogs, quick ranges, the year calendar, Arabic, phone). The security fixes, the access messages, the temporary PIN and the A4 sheets were checked in the same way (about 60 browser checks, plus the 25 checks of `adms_test.sh`, which now also proves that a stranger's terminal is refused by default). What could **not** be checked: the spoken sentences were never listened to (only that the right file is played), a real webcam in a real doorway, and hand recognition on many real hands.
+The entrance camera was tested in Chrome with a **fake webcam** (Chrome plays a video file as the camera): photos of three people were enrolled through the real enrolment page (5 samples each, refusal without the consent tick, refusal of a face already enrolled under another name), then the guard's page was left running on a looped video showing people arriving: a new photo of each person (recognised), a stranger (not recognised), a printed-badge QR code (recorded), a QR code that is not a badge (ignored), the same person twice ("already recorded"). Checked: the page wakes up on movement, the right rows in the log and the right punches (method `face` / `card`), the right recorded sentence in Arabic and in English, the guard's limits (403 / redirect on every other page, 419 without the token), the upgrade of an older database, the layout on a tablet, a phone, in dark mode and in Arabic. On 37 photos of 13 people (celebrity photos at different ages and lights, a much harder case than one camera at one door) the face distances were: same person 0.24 to 0.57, two different people at least 0.68, so the default limit 0.50 accepted no wrong person in 597 different-person pairs. Suspensions and badges were checked the same way (34 checks): the three status buttons, a past end date refused, the automatic end of a suspension, the refusal on the web clock, the portal and the entrance camera (by badge and by face, with the red screen and the recorded sentence), a cancelled badge, the dashboard warning, the PDF page sizes, Arabic right-to-left cards. The proof of life was checked end to end with the fake webcam (about 25 checks), the registration checklist and the server side of the proof without a camera (19 checks), and the lists and calendars in Chrome (about 35 checks: search, sort, density, export, date and month pickers, dialogs, quick ranges, the year calendar, Arabic, phone). The security fixes, the access messages, the temporary PIN and the A4 sheets were checked in the same way (about 60 browser checks, plus the 25 checks of `adms_test.sh`, which now also proves that a stranger's terminal is refused by default). The status buttons, saved filters, Excel / PDF export and notifications were checked in Chrome on a throw-away database (about 70 checks): every number against the rows after pressing its button and against the database, saving / applying / deleting filters, a hostile query string, another person's filters, a missing token (419), the Excel file opened with an independent reader (header, freeze, filter, number formats, right to left, Arabic file name), the PDF opened and drawn with an independent reader (page size, text, several pages with the header repeated, Arabic), the export refusals (bad data, 5 001 rows, unknown format, signed-out), the bell and its toast on a new event, the desktop notification (with the permission granted, the browser's `Notification` replaced by a recorder), the guard refused, another manager's own unread number, the upgrade of a version 6 database, and the phone layout. What could **not** be checked: the spoken sentences were never listened to (only that the right file is played), a real webcam in a real doorway, and hand recognition on many real hands.
 
 ---
 
@@ -710,10 +736,10 @@ The entrance camera was tested in Chrome with a **fake webcam** (Chrome plays a 
 
 * Real terminal validation of the push protocol; ZK network pull; Hikvision, Dahua, Suprema, Anviz adapters.
 * Other employee requests through the portal (for example "I forgot to punch": today the employee tells HR, who adds the punch by hand), attaching a document (medical certificate) to a leave request.
-* PDF reports (print to PDF from the browser works), Excel `.xlsx` (CSV opens in Excel).
+* Designed PDF reports with charts (the lists export to PDF and the monthly sheet to Excel, but there is no pay slip or summary report with graphs).
 * Payroll calculation (tax, social security): by design the salary part only tracks payments.
 * Multi-company in one installation (by design each company has its own copy).
-* Notifications by e-mail / WhatsApp.
+* Notifications by e-mail / WhatsApp / push to a closed phone (the bell and the desktop notification only work while the platform is open in a browser). A PDF cannot be made on a computer with neither Edge nor Chrome.
 
 **Known behaviours to be aware of**
 

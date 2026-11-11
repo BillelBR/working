@@ -32,6 +32,7 @@ $admin = [
 $back = $_SERVER['REQUEST_URI'] ?? '/';
 $backPath = '/' . ltrim(substr(parse_url($back, PHP_URL_PATH) ?: '/', strlen(base_path())), '/') . (isset($_SERVER['QUERY_STRING']) && $_SERVER['QUERY_STRING'] !== '' ? '?' . $_SERVER['QUERY_STRING'] : '');
 $pendingLeaves = \App\Services\LeaveService::pendingCount();
+$unreadNotif = $me ? \App\Services\NotificationService::unread((int) $me['id']) : 0;
 $renderNav = static function (array $items) use ($active, $pendingLeaves): void {
     foreach ($items as [$key, $path, $icon, $label]) {
         $count = ($key === 'leaves' && $pendingLeaves > 0) ? '<span class="count" title="' . e(t('leaves.pending_title', ['n' => $pendingLeaves])) . '">' . $pendingLeaves . '</span>' : '';
@@ -45,6 +46,8 @@ $renderNav = static function (array $items) use ($active, $pendingLeaves): void 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#5b45f0">
+<meta name="csrf" content="<?= e(\App\Core\Csrf::token()) ?>">
+<meta name="export-url" content="<?= e(url('export')) ?>">
 <title><?= e($title) ?> · <?= e(Settings::get('company_name')) ?></title>
 <link rel="icon" type="image/svg+xml" href="<?= e(asset('favicon.svg')) ?>">
 <script src="<?= e(asset('js/theme.js')) ?>"></script>
@@ -81,6 +84,7 @@ $renderNav = static function (array $items) use ($active, $pendingLeaves): void 
           <a href="<?= e(url('lang?l=' . $code . '&back=' . rawurlencode($backPath))) ?>" class="<?= I18n::lang() === $code ? 'on' : '' ?>" lang="<?= e($code) ?>" data-short="<?= e(strtoupper($code)) ?>"><?= e($name) ?></a>
         <?php endforeach; ?>
       </span>
+      <a class="btn icon-only ghost bell" href="<?= e(url('notifications')) ?>" data-notify data-poll="<?= e(url('notifications/poll')) ?>" title="<?= e(t('notif.title')) ?>" aria-label="<?= e(t('notif.title')) ?>"><?= icon('bell') ?><i class="count" data-notify-n<?= $unreadNotif > 0 ? '' : ' hidden' ?>><?= $unreadNotif > 99 ? '99+' : $unreadNotif ?></i></a>
       <button type="button" class="btn icon-only ghost" data-theme-toggle title="<?= e(t('nav.theme')) ?>" aria-label="<?= e(t('nav.theme')) ?>"><?= icon('moon') ?></button>
       <a class="btn ghost" href="<?= e(url('account')) ?>" title="<?= e(t('nav.account')) ?>"><?= icon('user') ?><span><?= e($me['full_name'] ?? '') ?></span></a>
       <form method="post" action="<?= e(url('logout')) ?>"><?= csrf_field() ?><button class="btn icon-only ghost" title="<?= e(t('auth.logout')) ?>" aria-label="<?= e(t('auth.logout')) ?>"><?= icon('logout') ?></button></form>
@@ -102,5 +106,6 @@ $renderNav = static function (array $items) use ($active, $pendingLeaves): void 
 <script src="<?= e(asset('js/app.js')) ?>" defer></script>
 <script src="<?= e(asset('js/calendar.js')) ?>" defer></script>
 <script src="<?= e(asset('js/tables.js')) ?>" defer></script>
+<script src="<?= e(asset('js/extras.js')) ?>" defer></script>
 </body>
 </html>

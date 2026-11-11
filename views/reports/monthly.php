@@ -6,7 +6,8 @@
   <a class="btn icon-only" href="<?= e(url('reports?month=' . $next . ($dep ? '&dep=' . $dep : ''))) ?>" aria-label="<?= e(t('common.next')) ?>"><?= icon('chev-right', 'flip') ?></a>
   <form method="get" action="<?= e(url('reports')) ?>"><input type="hidden" name="month" value="<?= e($month) ?>">
     <select class="input" name="dep" data-autosubmit style="width:auto" aria-label="<?= e(t('employees.department')) ?>"><option value="0"><?= e(t('employees.department')) ?>: <?= e(t('common.all')) ?></option><?php foreach ($departments as $d) : ?><option value="<?= (int) $d['id'] ?>"<?= sel($dep, $d['id']) ?>><?= e($d['name']) ?></option><?php endforeach; ?></select></form>
-  <a class="btn" href="<?= e(url('reports/export?month=' . $month . ($dep ? '&dep=' . $dep : ''))) ?>"><?= icon('download') ?> <?= e(t('reports.export')) ?></a>
+  <a class="btn" href="<?= e(url('reports/export?month=' . $month . ($dep ? '&dep=' . $dep : ''))) ?>"><?= icon('sheet') ?> <?= e(t('reports.export')) ?></a>
+  <a class="btn ghost" href="<?= e(url('reports/export?fmt=csv&month=' . $month . ($dep ? '&dep=' . $dep : ''))) ?>"><?= icon('download') ?> CSV</a>
   <button type="button" class="btn" data-print><?= icon('print') ?> <?= e(t('common.print')) ?></button>
 </div>
 

@@ -80,6 +80,7 @@ $families = [
         'mode_auto', 'mode_in', 'mode_out', 'camera', 'fullscreen', 'recent', 'nobody', 'qr', 'face', 'hand', 'in', 'out', 'sound', 'session_end',
         'turn_left', 'turn_right', 'look_straight', 'close_hand', 'open_hand', 'live_check', 'live_failed', 'live_ok', 'hold_still'],
     'gate.say_' => ['ok_in', 'ok_out', 'unknown', 'duplicate', 'inactive', 'suspended', 'left', 'notlive', 'disabled', 'refused'], 'gate.r_' => ['ok', 'unknown', 'duplicate', 'inactive', 'suspended', 'left', 'blocked', 'notlive'], 'gate.side_' => ['left', 'right'],
+    'notif.' => ['leave_request', 'unmatched', 'device_pending', 'device_offline', 'suspension_end', 'payroll_due', 'gate_alert'],
     'month.' => range(1, 12), 'wd.s.' => range(0, 6),
     'holiday.' => ['new_year', 'yennayer', 'labour', 'independence', 'revolution'],
 ];
@@ -89,7 +90,7 @@ foreach ($families as $prefix => $items) {
     }
 }
 foreach (['portal.home', 'portal.attendance', 'portal.leaves', 'portal.payments', 'portal.pin', 'portal.err_credentials', 'portal.err_suspended', 'portal.err_left', 'portal.err_expired', 'portal.err_locked', 'portal.err_disabled', 'portal.err_network',
-    'leaves.err', 'leaves.err_overlap', 'leaves.err_too_old', 'leaves.err_too_long', 'leaves.err_decided', 'leaves.err_note', 'portal.cancel_done', 'leaves.approved', 'leaves.rejected', 'auth.wrong', 'auth.locked', 'payroll.updated', 'payroll.reopened', 'devices.online', 'devices.offline', 'employees.confirm_deactivate', 'employees.confirm_activate', 'employees.activate', 'employees.deactivate', 'payroll.due', 'payroll.overdue', 'payroll.to_pay', 'punches.source_import', 'punches.source_manual', 'clock.done_in', 'clock.done_out', 'access.create', 'access.msg', 'install.err_local'] as $k) {
+    'leaves.err', 'leaves.err_overlap', 'leaves.err_too_old', 'leaves.err_too_long', 'leaves.err_decided', 'leaves.err_note', 'portal.cancel_done', 'leaves.approved', 'leaves.rejected', 'auth.wrong', 'auth.locked', 'payroll.updated', 'payroll.reopened', 'devices.online', 'devices.offline', 'employees.confirm_deactivate', 'employees.confirm_activate', 'employees.activate', 'employees.deactivate', 'payroll.due', 'payroll.overdue', 'payroll.to_pay', 'punches.source_import', 'punches.source_manual', 'clock.done_in', 'clock.done_out', 'access.create', 'access.msg', 'install.err_local', 'export.err_data', 'export.err_pdf'] as $k) {
     $used[$k] = 'dynamic';
 }
 $auditActions = ['auth.login', 'holiday.seed', 'holiday.save', 'holiday.delete', 'settings.save'];   // names written to the activity log, not texts

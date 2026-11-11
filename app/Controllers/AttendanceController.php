@@ -52,12 +52,31 @@ final class AttendanceController
         }
         if ($filter === 'late') {
             $sql .= ' AND a.late_minutes > 0';
-        } elseif (in_array($filter, ['present', 'absent', 'leave', 'incomplete', 'pending', 'off', 'holiday'], true)) {
+        } elseif ($filter === 'present') {                  // someone who punched in and is still at work counts as present, as the list shows him
+            $sql .= " AND (a.status = 'present' OR (a.status = 'pending' AND a.first_in IS NOT NULL))";
+        } elseif ($filter === 'pending') {
+            $sql .= " AND a.status = 'pending' AND a.first_in IS NULL";
+        } elseif (in_array($filter, ['absent', 'leave', 'incomplete', 'off', 'holiday'], true)) {
             $sql .= ' AND a.status = ?';
             $args[] = $filter;
         }
         $rows = Db::all($sql . ' ORDER BY e.first_name, e.last_name', $args);
+        // the number on every status button (same date and department, whatever the status chosen)
+        $counts = ['' => 0, 'late' => 0];
+        foreach (Db::all(
+            "SELECT CASE WHEN a.status = 'pending' THEN IF(a.first_in IS NULL, 'pending', 'present') ELSE a.status END AS st, COUNT(*) AS n, SUM(a.late_minutes > 0) AS late
+               FROM employees e LEFT JOIN attendance_days a ON a.employee_id = e.id AND a.work_date = ?
+              WHERE (e.hire_date IS NULL OR e.hire_date <= ?) AND (e.end_date IS NULL OR e.end_date >= ?)" . ($dep > 0 ? ' AND e.department_id = ' . $dep : '') . ' GROUP BY st',
+            [$date, $date, $date]
+        ) as $c) {
+            if ($c['st'] !== null) {
+                $counts[$c['st']] = ($counts[$c['st']] ?? 0) + (int) $c['n'];
+            }
+            $counts[''] += (int) $c['n'];
+            $counts['late'] += (int) $c['late'];
+        }
         View::render('attendance/daily', [
+            'counts' => $counts,
             'title' => t('nav.attendance'), 'active' => 'attendance', 'date' => $date, 'rows' => $rows, 'dep' => $dep, 'filter' => $filter,
             'departments' => Db::all('SELECT * FROM departments ORDER BY name'),
             'holiday' => Db::val('SELECT name FROM holidays WHERE holiday_date = ?', [$date]),
@@ -132,7 +151,21 @@ final class AttendanceController
               WHERE ' . implode(' AND ', $where) . ' ORDER BY p.punched_at DESC, p.id DESC LIMIT 300',
             $args
         );
+        // the number on every source button: same dates and employee, whatever the source chosen
+        $cw = ['p.punched_at BETWEEN ? AND ?'];
+        $cargs = [$from . ' 00:00:00', $to . ' 23:59:59'];
+        if ($emp > 0) {
+            $cw[] = 'p.employee_id = ?';
+            $cargs[] = $emp;
+        }
+        $c = Db::one("SELECT COUNT(*) AS n, COALESCE(SUM(p.device_id = 0 AND p.method = 'web'), 0) AS web, COALESCE(SUM(p.method IN ('manual', 'import')), 0) AS manual,
+                             COALESCE(SUM(p.employee_id IS NULL), 0) AS unmatched FROM punches p WHERE " . implode(' AND ', $cw), $cargs);
+        $counts = ['' => (int) $c['n'], 'web' => (int) $c['web'], 'manual' => (int) $c['manual'], 'unmatched' => (int) $c['unmatched']];
+        foreach (Db::all('SELECT p.device_id, COUNT(*) AS n FROM punches p WHERE p.device_id > 0 AND ' . implode(' AND ', $cw) . ' GROUP BY p.device_id', $cargs) as $d) {
+            $counts[(string) $d['device_id']] = (int) $d['n'];
+        }
         View::render('attendance/punches', [
+            'counts' => $counts,
             'title' => t('nav.punches'), 'active' => 'punches', 'rows' => $rows, 'from' => $from, 'to' => $to, 'emp' => $emp, 'src' => $src,
             'employees' => Db::all("SELECT id, code, first_name, last_name FROM employees ORDER BY first_name, last_name"),
             'devices' => Db::all('SELECT id, name FROM devices ORDER BY name'),
